@@ -1,0 +1,42 @@
+schema_version = "1.4"
+
+artifacts = [
+    { source = "/workspace/answer.json", destination = "answer.json" },
+]
+
+[task]
+name = "vle/phys-av-impact-sync-001"
+version = "0.1.0"
+description = "Joint blind 6-way cross-modal matching and sub-50 ms temporal localization of cropped 5 s 48 kHz impact audio excerpts inside 8 s silent same-scene real-camera drumstick-probing videos (MIT CSAIL Greatest Hits)"
+keywords = ["vle", "superhuman-vision", "audio-visual", "impact-acoustics", "temporal-localization", "cross-modal-sync", "D01", "phys"]
+
+[metadata]
+benchmark = "Vision's Last Exam (VLE)"
+domain = "D01 Physical Sciences"
+capability = "I. Micro-Perception"
+modality = "audio_visual"
+source_platform = "other"
+source_id = "mit-csail-greatest-hits:2015-09-18-04-02-32-1100"
+source_license = "CC-BY-4.0"
+face_policy = "strict_zero_face"
+audio_removed = false
+video_resolution = "960x540"
+video_fps = 30
+video_duration_sec = 8
+reward_rule = "binary pass/fail {0, 1}: 1 iff all 6/6 audio excerpts are matched 1-to-1 (bijection) to their exact native silent video clip AND all 6/6 predicted start_sec offsets are within +-0.050 s (+-50 ms) of ground truth"
+
+[agent]
+timeout_sec = 7200
+
+[environment]
+build_timeout_sec = 600
+cpus = 4
+memory_mb = 8192
+storage_mb = 10240
+workdir = "/workspace"
+network_mode = "public"
+
+[verifier]
+timeout_sec = 120
+environment_mode = "shared"
+user = "root"

@@ -1,0 +1,17 @@
+Dataset Attribution & License Notice
+====================================
+
+Task ID: phys-av-impact-sync-001
+Source Dataset: Visually Indicated Sounds ("Greatest Hits" Dataset)
+Original Authors: Andrew Owens, Phillip Isola, Josh McDermott, Antonio Torralba, Edward H. Adelson, and William T. Freeman
+Institution: MIT CSAIL
+Publication: "Visually Indicated Sounds", IEEE CVPR 2016
+Official Project Page: https://andrewowens.com/vis/
+Source Clip: vis-data/2015-09-18-04-02-32-1100_denoised.mp4
+License: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+Ground Truth Channel: Native real-camera microphone synchronized 48 kHz acoustic impact recordings.
+
+Modifications for VLE:
+- Extracted 6 completely non-overlapping 8.000 s silent video clips (960x540, 30.000 fps, 0 audio streams) from the same single continuous recording (wood cabinet & stainless-steel rail drumstick strikes, strictly hands-only / zero faces) and randomly permuted them as video_01.mp4 .. video_06.mp4.
+- Extracted 6 independently time-cropped 5.000 s native mono 48 kHz PCM16 WAV excerpts (audio_A.wav .. audio_F.wav), each starting at an unknown randomized sub-second offset inside its unique matched 8.000 s video, RMS-normalized to -18 dBFS with identical byte length (480,044 bytes).
+- Stripped all container metadata.
