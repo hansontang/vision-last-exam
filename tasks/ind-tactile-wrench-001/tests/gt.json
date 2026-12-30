@@ -1,0 +1,219 @@
+{
+  "source_dataset": "jiamig/taf-dataset (gs_mini/gs_mini_obj1, MIT License)",
+  "video_fps": 30,
+  "total_frames": 630,
+  "calibration_clips": [
+    {
+      "label": "CAL_00",
+      "global_frame_range": [
+        0,
+        29
+      ],
+      "time_range_sec": [
+        0.0,
+        1.0
+      ],
+      "source_frame_start": 5,
+      "source_peak_frame": 20,
+      "peak_local_frame": 15,
+      "peak_fn_n": -0.043,
+      "peak_fx_n": 0.027,
+      "peak_fy_n": -0.005
+    },
+    {
+      "label": "CAL_01",
+      "global_frame_range": [
+        30,
+        89
+      ],
+      "time_range_sec": [
+        1.0,
+        3.0
+      ],
+      "source_frame_start": 11457,
+      "source_peak_frame": 11502,
+      "peak_local_frame": 45,
+      "peak_fn_n": 6.268,
+      "peak_fx_n": 0.032,
+      "peak_fy_n": -0.595
+    },
+    {
+      "label": "CAL_02",
+      "global_frame_range": [
+        90,
+        149
+      ],
+      "time_range_sec": [
+        3.0,
+        5.0
+      ],
+      "source_frame_start": 21307,
+      "source_peak_frame": 21352,
+      "peak_local_frame": 45,
+      "peak_fn_n": 14.76,
+      "peak_fx_n": 0.403,
+      "peak_fy_n": -0.581
+    },
+    {
+      "label": "CAL_03",
+      "global_frame_range": [
+        150,
+        209
+      ],
+      "time_range_sec": [
+        5.0,
+        7.0
+      ],
+      "source_frame_start": 3495,
+      "source_peak_frame": 3540,
+      "peak_local_frame": 45,
+      "peak_fn_n": 25.375,
+      "peak_fx_n": 1.062,
+      "peak_fy_n": -2.343
+    }
+  ],
+  "test_clips_meta": [
+    {
+      "label": "CLIP_01",
+      "global_frame_range": [
+        210,
+        269
+      ],
+      "time_range_sec": [
+        7.0,
+        9.0
+      ],
+      "source_frame_start": 1402,
+      "source_peak_frame": 1447,
+      "peak_local_frame": 45,
+      "peak_fn_n": 18.705,
+      "peak_fx_n": 0.343,
+      "peak_fy_n": -1.02
+    },
+    {
+      "label": "CLIP_02",
+      "global_frame_range": [
+        270,
+        329
+      ],
+      "time_range_sec": [
+        9.0,
+        11.0
+      ],
+      "source_frame_start": 25342,
+      "source_peak_frame": 25387,
+      "peak_local_frame": 45,
+      "peak_fn_n": 7.832,
+      "peak_fx_n": -0.38,
+      "peak_fy_n": 0.229
+    },
+    {
+      "label": "CLIP_03",
+      "global_frame_range": [
+        330,
+        389
+      ],
+      "time_range_sec": [
+        11.0,
+        13.0
+      ],
+      "source_frame_start": 24674,
+      "source_peak_frame": 24719,
+      "peak_local_frame": 45,
+      "peak_fn_n": 26.651,
+      "peak_fx_n": 0.956,
+      "peak_fy_n": -4.443
+    },
+    {
+      "label": "CLIP_04",
+      "global_frame_range": [
+        390,
+        449
+      ],
+      "time_range_sec": [
+        13.0,
+        15.0
+      ],
+      "source_frame_start": 25892,
+      "source_peak_frame": 25937,
+      "peak_local_frame": 45,
+      "peak_fn_n": 4.619,
+      "peak_fx_n": -0.059,
+      "peak_fy_n": -0.412
+    },
+    {
+      "label": "CLIP_05",
+      "global_frame_range": [
+        450,
+        509
+      ],
+      "time_range_sec": [
+        15.0,
+        17.0
+      ],
+      "source_frame_start": 6690,
+      "source_peak_frame": 6735,
+      "peak_local_frame": 45,
+      "peak_fn_n": 21.373,
+      "peak_fx_n": 0.329,
+      "peak_fy_n": -0.499
+    },
+    {
+      "label": "CLIP_06",
+      "global_frame_range": [
+        510,
+        569
+      ],
+      "time_range_sec": [
+        17.0,
+        19.0
+      ],
+      "source_frame_start": 2756,
+      "source_peak_frame": 2801,
+      "peak_local_frame": 45,
+      "peak_fn_n": 11.461,
+      "peak_fx_n": -0.069,
+      "peak_fy_n": -0.252
+    },
+    {
+      "label": "CLIP_07",
+      "global_frame_range": [
+        570,
+        629
+      ],
+      "time_range_sec": [
+        19.0,
+        21.0
+      ],
+      "source_frame_start": 20324,
+      "source_peak_frame": 20369,
+      "peak_local_frame": 45,
+      "peak_fn_n": 14.373,
+      "peak_fx_n": 0.252,
+      "peak_fy_n": -0.691
+    }
+  ],
+  "ascending_normal_force_order": [
+    "CLIP_04",
+    "CLIP_02",
+    "CLIP_06",
+    "CLIP_07",
+    "CLIP_01",
+    "CLIP_05",
+    "CLIP_03"
+  ],
+  "peak_normal_forces_n": {
+    "CLIP_01": 18.705,
+    "CLIP_02": 7.832,
+    "CLIP_03": 26.651,
+    "CLIP_04": 4.619,
+    "CLIP_05": 21.373,
+    "CLIP_06": 11.461,
+    "CLIP_07": 14.373
+  },
+  "tolerances": {
+    "mre_max": 0.15,
+    "per_clip_rel_max": 0.22,
+    "per_clip_abs_max_n": 2.2
+  }
+}
