@@ -1,0 +1,14 @@
+﻿{
+  "model": "gemini-4-neon-high",
+  "harness": "Airgapped offline CLI agent with Python code execution (numpy, scipy, PIL, matplotlib, ffmpeg)",
+  "web_search": 0,
+  "wall_time_min": 55,
+  "reward": 0,
+  "method": "5-level pyramidal KLT (14,097 tracks) + RootSIFT loop closure (52 long-loop pairs) + two-stage Schur-complement Huber global bundle adjustment (420 poses, 17,469 3D points, recovered f=340.00 px) + vertical tree-trunk vanishing-line gravity calibration",
+  "breakdown": {
+    "speeds_m_s": {"passed": "8/8", "mre": 0.0216},
+    "closest_approach": {"passed": "1/1", "gt_frame": 398, "pred_frame": 398, "gt_dist_m": 0.1314, "pred_dist_m": 0.0929},
+    "altitude_changes_m": {"passed": "1/7", "max_abs_err_m": 2.9996, "per_anchor_abs_err_m": {"80": 0.1583, "130": 0.8274, "180": 1.7925, "230": 2.9996, "280": 2.7144, "330": 1.7694, "380": 1.0403}}
+  },
+  "failure_diagnosis": "Global BA accurately recovered metric speeds (2.16% MRE) and exact loop closure (frame 398, 3.8 cm error), confirming mathematical well-posedness, but outdoor hillside meadow slope biased visual gravity-vertical estimation by ~6 deg, failing 6/7 signed altitude anchors."
+}
