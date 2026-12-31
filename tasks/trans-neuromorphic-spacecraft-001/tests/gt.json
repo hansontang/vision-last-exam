@@ -1,0 +1,46 @@
+{
+  "dataset": "SEENIC (Zenodo 7370076)",
+  "sequence": "hubble-orbit-fast-ringside",
+  "pose_index_range": [
+    5,
+    40
+  ],
+  "camera_intrinsics_pinhole": {
+    "fx": 560.0,
+    "fy": 560.0,
+    "cx": 320.0,
+    "cy": 240.0,
+    "width": 640,
+    "height": 480
+  },
+  "scale_anchor": {
+    "frame_a": 0,
+    "frame_b": 210,
+    "chord_distance_m": 0.6323
+  },
+  "relative_rotation_deg": {
+    "30": 4.909,
+    "60": 12.494,
+    "90": 21.135,
+    "120": 25.823,
+    "150": 32.152,
+    "180": 38.974,
+    "210": 44.887
+  },
+  "chord_displacement_m": {
+    "30": 0.1154,
+    "60": 0.2201,
+    "90": 0.3455,
+    "120": 0.3333,
+    "150": 0.3984,
+    "180": 0.5215
+  },
+  "orbital_arc_length_m": 0.8463,
+  "tolerances": {
+    "rot_mae_max_deg": 2.5,
+    "rot_single_max_deg": 4.0,
+    "chord_mae_max_m": 0.045,
+    "chord_single_max_m": 0.075,
+    "arc_length_abs_max_m": 0.08
+  }
+}

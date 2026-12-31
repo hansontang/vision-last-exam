@@ -1,0 +1,19 @@
+Dataset Attribution & License Notice
+====================================
+
+Task ID: trans-neuromorphic-spacecraft-001
+Source Dataset: SEENIC — Dataset for Spacecraft posE Estimation with NeuromorphIC Vision (sequence: hubble-orbit-fast-ringside)
+Original Authors: Mohsi Jawaid, Ethan Elms, Yasir Latif, and Tat-Jun Chin
+Institution: Australian Institute for Machine Learning (AIML), University of Adelaide
+Publication: "Towards Bridging the Space Domain Gap for Satellite Pose Estimation using Event Sensing", IEEE ICRA 2023 (DOI: 10.1109/ICRA48891.2023.10160531; arXiv:2209.11945)
+Official Record: https://zenodo.org/records/7370076 (DOI: 10.5281/zenodo.7370076)
+License: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+License URI: https://creativecommons.org/licenses/by/4.0/
+
+Ground Truth Channel:
+- Calibrated robotic test-bench ground-truth camera poses (`cam-poses.csv`, 10 Hz `{timestamp, Rx, Ry, Rz, x, y, z}` in OpenCV world-to-camera convention, verified by 42-ray optical-axis triangulation onto the stationary Hubble mockup with 2.82 cm mean ray error).
+
+Modifications for VLE:
+- Undistorted raw Prophesee neuromorphic event pixel coordinates from `hubble-orbit-fast-ringside/events.csv` (active orbital span pose 5..40, 3.504 s) onto an ideal calibrated square-pixel pinhole image (`640x480`, `fx = fy = 560.0 px`, `cx = 320.0`, `cy = 240.0`) using the official `calib.txt` radial/tangential calibration.
+- Integrated events into 211 silent RGB polarity frames (`60 fps`, centered `25 ms` window: red = ON polarity, blue = OFF polarity, neutral gray = idle) and appended a `40 px` bottom frame/timestamp telemetry strip (`640x520` total).
+- Stripped all container metadata; 0 audio streams; strictly zero human faces.

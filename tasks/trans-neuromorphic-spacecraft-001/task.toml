@@ -1,0 +1,42 @@
+schema_version = "1.4"
+
+artifacts = [
+    { source = "/workspace/answer.json", destination = "answer.json" },
+]
+
+[task]
+name = "vle/trans-neuromorphic-spacecraft-001"
+version = "0.1.0"
+description = "Calibrated neuromorphic event-camera 3D orbital spacecraft pose, geodesic rotation, non-monotonic chord displacement, and orbital arc-length inversion around a Hubble scale model (SEENIC Zenodo 7370076 ground truth)"
+keywords = ["vle", "superhuman-vision", "spacecraft", "neuromorphic", "event-camera", "hubble", "pose-estimation", "monocular-3d", "D06", "trans"]
+
+[metadata]
+benchmark = "Vision's Last Exam (VLE)"
+domain = "D06 Transportation & Aerospace"
+capability = "III. Super-Decoding"
+modality = "silent_video"
+source_platform = "zenodo"
+source_id = "10.5281/zenodo.7370076:hubble-orbit-fast-ringside"
+source_license = "CC-BY-4.0"
+face_policy = "strict_zero_face"
+audio_removed = true
+video_resolution = "640x520"
+video_fps = 60
+video_duration_sec = 4
+reward_rule = "binary pass/fail {0, 1}: 1 iff relative_rotation_deg MAE <= 2.5 deg AND all 7/7 <= 4.0 deg AND chord_displacement_m MAE <= 0.045 m AND all 6/6 <= 0.075 m AND orbital_arc_length_m abs_err <= 0.08 m"
+
+[agent]
+timeout_sec = 7200
+
+[environment]
+build_timeout_sec = 600
+cpus = 4
+memory_mb = 8192
+storage_mb = 10240
+workdir = "/workspace"
+network_mode = "public"
+
+[verifier]
+timeout_sec = 120
+environment_mode = "shared"
+user = "root"
