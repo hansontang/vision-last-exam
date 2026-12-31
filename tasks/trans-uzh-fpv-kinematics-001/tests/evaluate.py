@@ -113,6 +113,8 @@ def main():
         _write_out(reward_p, report_p, 0, {"error": "closest_approach keys mismatch", "reward": 0})
         return
 
+    BOUNDARY_EPS = 1e-9
+
     speed_details = {}
     rel_errs = []
     speeds_ok = True
@@ -124,13 +126,13 @@ def main():
         abs_e = abs(pval - gval)
         rel_e = abs_e / max(abs(gval), 1e-9)
         rel_errs.append(rel_e)
-        ok = (rel_e <= tol["speed_rel_max"]) or (abs_e <= tol["speed_abs_max_m_s"])
+        ok = (rel_e <= tol["speed_rel_max"] + BOUNDARY_EPS) or (abs_e <= tol["speed_abs_max_m_s"] + BOUNDARY_EPS)
         if not ok:
             speeds_ok = False
         speed_details[k] = {"gt": gval, "pred": pval, "abs_err": abs_e, "rel_err": rel_e, "ok": ok}
 
     mre = sum(rel_errs) / len(rel_errs)
-    mre_ok = mre <= tol["speed_mre_max"]
+    mre_ok = mre <= tol["speed_mre_max"] + BOUNDARY_EPS
 
     alt_details = {}
     alts_ok = True
@@ -140,7 +142,7 @@ def main():
             _write_out(reward_p, report_p, 0, {"error": f"invalid altitude value at frame {k}", "reward": 0})
             return
         abs_e = abs(pval - gval)
-        ok = abs_e <= tol["altitude_abs_max_m"]
+        ok = abs_e <= tol["altitude_abs_max_m"] + BOUNDARY_EPS
         if not ok:
             alts_ok = False
         alt_details[k] = {"gt": gval, "pred": pval, "abs_err": abs_e, "ok": ok}
@@ -156,7 +158,7 @@ def main():
 
     ca_frame_err = abs(rev_f - gt_ca["revisit_frame"])
     ca_dist_err = abs(rev_d - gt_ca["distance_m"])
-    ca_ok = (ca_frame_err <= tol["revisit_frame_tol"]) and (ca_dist_err <= tol["revisit_dist_abs_max_m"])
+    ca_ok = (ca_frame_err <= tol["revisit_frame_tol"]) and (ca_dist_err <= tol["revisit_dist_abs_max_m"] + BOUNDARY_EPS)
 
     reward = 1 if (speeds_ok and mre_ok and alts_ok and ca_ok) else 0
     report = {

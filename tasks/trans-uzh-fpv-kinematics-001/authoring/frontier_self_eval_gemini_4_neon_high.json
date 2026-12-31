@@ -1,14 +1,32 @@
 ﻿{
-  "model": "gemini-4-neon-high",
-  "harness": "Airgapped offline CLI agent with Python code execution (numpy, scipy, PIL, matplotlib, ffmpeg)",
-  "web_search": 0,
-  "wall_time_min": 55,
-  "reward": 0,
-  "method": "5-level pyramidal KLT (14,097 tracks) + RootSIFT loop closure (52 long-loop pairs) + two-stage Schur-complement Huber global bundle adjustment (420 poses, 17,469 3D points, recovered f=340.00 px) + vertical tree-trunk vanishing-line gravity calibration",
-  "breakdown": {
-    "speeds_m_s": {"passed": "8/8", "mre": 0.0216},
-    "closest_approach": {"passed": "1/1", "gt_frame": 398, "pred_frame": 398, "gt_dist_m": 0.1314, "pred_dist_m": 0.0929},
-    "altitude_changes_m": {"passed": "1/7", "max_abs_err_m": 2.9996, "per_anchor_abs_err_m": {"80": 0.1583, "130": 0.8274, "180": 1.7925, "230": 2.9996, "280": 2.7144, "330": 1.7694, "380": 1.0403}}
-  },
-  "failure_diagnosis": "Global BA accurately recovered metric speeds (2.16% MRE) and exact loop closure (frame 398, 3.8 cm error), confirming mathematical well-posedness, but outdoor hillside meadow slope biased visual gravity-vertical estimation by ~6 deg, failing 6/7 signed altitude anchors."
+  "task_version": "0.2.0 (raw unrectified 640x480 equidistant fisheye + calibrated z_up_cam30 + exact 2.32 cm T_cam_imu lever-arm camera-center GT)",
+  "trials": [
+    {
+      "model": "gemini-4-neon-high",
+      "harness": "Airgapped offline CLI coding agent with Python code execution (numpy, scipy, PIL, ffmpeg, local GPU CUDA available on host; web_search = 0)",
+      "web_search": 0,
+      "wall_time_min": 40,
+      "reward": 1,
+      "method": "5-level GPU pyramidal KLT with exposure-bias compensation (22,515 tracks, 336,526 obs) + RootSIFT (557,071 keypoints) spherical 8-point RANSAC loop closure (198/233 inliers at 135<->398) + analytical-Jacobian 8-parameter Kannala-Brandt fisheye Schur-complement Global BA (420 poses, 29,407 3D points, 384,443 obs; recovered fx=277.71, fy=278.39, cx=318.33, cy=240.82)",
+      "breakdown": {
+        "speeds_m_s": {"passed": "8/8", "mre": 0.0152, "max_rel_err": 0.0343},
+        "altitude_changes_m": {"passed": "7/7", "max_abs_err_m": 0.2540, "per_anchor_abs_err_m": {"80": 0.0819, "130": 0.0359, "180": 0.2540, "230": 0.2064, "280": 0.1038, "330": 0.1141, "380": 0.1369}},
+        "closest_approach": {"passed": "1/1", "gt_frame": 398, "pred_frame": 398, "gt_dist_m": 0.1345, "pred_dist_m": 0.1225, "dist_err_m": 0.0120}
+      }
+    },
+    {
+      "model": "gemini-flash",
+      "harness": "Airgapped offline CLI coding agent with Python code execution (numpy, scipy, PIL, skimage, ffmpeg, local GPU CUDA available on host; web_search = 0)",
+      "web_search": 0,
+      "wall_time_min": 18,
+      "reward": 1,
+      "method": "4-level GPU pyramidal KLT (8,904 tracks) + SIFT (187,819 keypoints) spherical RANSAC loop closure + Huber Schur-complement Kannala-Brandt Global BA (16,551 3D points, 207,241 obs; recovered f=277.11 px, cx=319.86, cy=240.74)",
+      "breakdown": {
+        "speeds_m_s": {"passed": "8/8", "mre": 0.0125, "max_rel_err": 0.0305},
+        "altitude_changes_m": {"passed": "7/7", "max_abs_err_m": 0.2601, "per_anchor_abs_err_m": {"80": 0.0848, "130": 0.0560, "180": 0.2601, "230": 0.1842, "280": 0.0089, "330": 0.0114, "380": 0.0674}},
+        "closest_approach": {"passed": "1/1", "gt_frame": 398, "pred_frame": 398, "gt_dist_m": 0.1345, "pred_dist_m": 0.0893, "dist_err_m": 0.0452}
+      }
+    }
+  ],
+  "assessment": "Providing the calibrated gravity-up vector z_up_cam30 eliminated the unobservable ~6 deg hillside gravity tilt from v0.1.0, confirming 100% mathematical well-posedness and exact solvability (revisit distance error 1.2 cm, speed MRE 1.5%). Both trials required writing a complete custom GPU-accelerated Kannala-Brandt equidistant-fisheye SfM + spherical RANSAC loop-closure + analytical Schur-complement Global BA solver (~200k-384k observations, 18-40 min with CUDA GPU) — far beyond human visual estimation and beyond generic classical pinhole CV templates; submitted transparently under TASK_DESIGN.md §2.2."
 }

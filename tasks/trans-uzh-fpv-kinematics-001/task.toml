@@ -6,9 +6,9 @@ artifacts = [
 
 [task]
 name = "vle/trans-uzh-fpv-kinematics-001"
-version = "0.1.0"
-description = "Uncalibrated monocular racing-drone 3D metric kinematics, vertical altitude profile, and closest-approach loop-revisit inversion from a single scale anchor (UZH-FPV Leica Nova MS60 total-station ground truth)"
-keywords = ["vle", "superhuman-vision", "uav", "fpv", "monocular-3d", "visual-odometry", "kinematics", "loop-closure", "D06", "trans"]
+version = "0.2.0"
+description = "Uncalibrated monocular equidistant-fisheye racing-drone 3D metric kinematics, gravity-aligned altitude profile, and closest-approach loop-revisit inversion from a single scale anchor and gravity reference (UZH-FPV Leica MS60 + IMU fused ground truth)"
+keywords = ["vle", "superhuman-vision", "uav", "fpv", "monocular-3d", "fisheye", "visual-odometry", "kinematics", "loop-closure", "D06", "trans"]
 
 [metadata]
 benchmark = "Vision's Last Exam (VLE)"
@@ -17,10 +17,10 @@ capability = "III. Super-Decoding"
 modality = "silent_video"
 source_platform = "huggingface"
 source_id = "huseyincavus/uzh-fpv-drone-racing-benchmark:outdoor_forward_1_snapdragon_with_gt"
-source_license = "CC-BY-NC-SA-4.0"
+source_license = "CC-BY-NC-SA-3.0"
 face_policy = "strict_zero_face"
 audio_removed = true
-video_resolution = "640x440"
+video_resolution = "640x520"
 video_fps = 30
 video_duration_sec = 14
 reward_rule = "binary pass/fail {0, 1}: 1 iff speed MRE <= 10% AND all 8/8 anchor speeds satisfy (rel_err <= 15% OR abs_err <= 0.50 m/s) AND all 7/7 altitude changes are within +-0.45 m AND closest-approach revisit frame is within +-4 frames AND revisit distance is within +-0.50 m"

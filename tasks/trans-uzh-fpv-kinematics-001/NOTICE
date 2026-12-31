@@ -8,10 +8,17 @@ Institution: Robotics and Perception Group (RPG), University of Zurich, Switzerl
 Publication: "Are We Ready for Autonomous Drone Racing? The UZH-FPV Drone Racing Dataset", IEEE ICRA 2019
 Official Project Page: https://fpv.ifi.uzh.ch/
 Mirror Source: https://huggingface.co/datasets/huseyincavus/uzh-fpv-drone-racing-benchmark
-License: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC-BY-NC-SA-4.0)
-Ground Truth Channel: Leica Nova MS60 Total Station laser-tracked 3D trajectory (millimeter-level objective positioning).
+
+License Reconciliation:
+- Authoritative Upstream License (UZH-FPV official site): Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported (CC-BY-NC-SA-3.0)
+  URI: https://creativecommons.org/licenses/by-nc-sa/3.0/
+- Mirror Metadata Note: The HuggingFace mirror card (`huseyincavus/uzh-fpv-drone-racing-benchmark`) lists `cc-by-nc-sa-4.0`; per the upstream authors' official dataset terms at https://fpv.ifi.uzh.ch/, this task adopts and attributes the authoritative upstream CC-BY-NC-SA-3.0 license.
+
+Ground Truth Channel & Sensor Provenance:
+- Primary Position Reference: Leica Nova MS60 Total Station laser tracker (raw position measurements at <= 20 Hz, millimeter-level objective positioning).
+- Released 6-DoF Pose Stream (`groundtruth.txt`): 500 Hz continuous-time IMU-fused trajectory aligned to the Leica Nova MS60 total-station measurements per Delmerico et al. (ICRA 2019).
+- Camera-to-IMU Lever-Arm Transformation: All target positions, speeds, altitude changes, scale anchor, and calibrated gravity-up vector are transformed exactly to the left-camera (`cam0`) optical center using the official `T_cam_imu` extrinsic matrix from `outdoor_forward_calib_snapdragon/camchain-imucam-..outdoor_forward_calib_snapdragon_imu.yaml` (lever-arm norm = `2.32 cm`).
 
 Modifications for VLE:
-- Extracted frames 929..1348 (420 frames) from left onboard Snapdragon camera (outdoor_forward_1_snapdragon_with_gt).
-- Rectified equidistant fisheye distortion using the official UZH-FPV outdoor_forward_calib_snapdragon calibration to an ideal square-pixel pinhole image (640x400), cropping out the upper airframe canopy and appending a 40 px bottom frame/timestamp telemetry strip (640x440 total).
+- Extracted frames 929..1348 (420 frames) directly from the left onboard Snapdragon equidistant fisheye camera (`outdoor_forward_1_snapdragon_with_gt`) at native `640x480` resolution without synthetic re-warping, and appended a `40 px` bottom frame/timestamp telemetry strip (`640x520` total).
 - Stripped all container metadata; 0 audio streams.
