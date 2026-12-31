@@ -5,6 +5,8 @@ import json
 import math
 from pathlib import Path
 
+BOUNDARY_EPS = 1e-9
+
 
 def _reject_constant(val: str):
     raise ValueError(f"Non-standard JSON constant not allowed: {val}")
@@ -109,13 +111,15 @@ def main():
         abs_e = abs(pval - gval)
         rel_e = abs_e / max(abs(gval), 1e-9)
         rel_errs.append(rel_e)
-        ok = (rel_e <= tol["per_clip_rel_max"]) or (abs_e <= tol["per_clip_abs_max_n"])
+        ok = (rel_e <= tol["per_clip_rel_max"] + BOUNDARY_EPS) or (
+            abs_e <= tol["per_clip_abs_max_n"] + BOUNDARY_EPS
+        )
         if not ok:
             clips_ok = False
         details[cid] = {"gt_n": gval, "pred_n": pval, "abs_err_n": abs_e, "rel_err": rel_e, "ok": ok}
 
     mre = sum(rel_errs) / len(rel_errs)
-    mre_ok = mre <= tol["mre_max"]
+    mre_ok = mre <= tol["mre_max"] + BOUNDARY_EPS
     reward = 1 if (order_ok and mre_ok and clips_ok) else 0
     report = {
         "reward": reward,

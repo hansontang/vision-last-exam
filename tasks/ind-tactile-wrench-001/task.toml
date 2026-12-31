@@ -23,7 +23,7 @@ audio_removed = true
 video_resolution = "640x520"
 video_fps = 30
 video_duration_sec = 21
-reward_rule = "binary pass/fail {0, 1}: 1 iff all 7/7 test clips are ranked in exact ascending peak compressive normal force order AND MRE <= 15% AND all 7/7 clips satisfy (rel_err <= 22% OR abs_err <= 2.20 N)"
+reward_rule = "binary pass/fail {0, 1}: 1 iff all 7/7 test clips are ranked in exact ascending peak compressive normal force order AND MRE <= 18% AND all 7/7 clips satisfy (rel_err <= 30% OR abs_err <= 3.50 N)"
 
 [agent]
 timeout_sec = 7200

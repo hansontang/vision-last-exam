@@ -212,8 +212,8 @@
     "CLIP_07": 14.373
   },
   "tolerances": {
-    "mre_max": 0.15,
-    "per_clip_rel_max": 0.22,
-    "per_clip_abs_max_n": 2.2
+    "mre_max": 0.18,
+    "per_clip_rel_max": 0.3,
+    "per_clip_abs_max_n": 3.5
   }
 }

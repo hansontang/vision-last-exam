@@ -1,0 +1,179 @@
+{
+  "method": "Zero-leakage calibration-only elastography (75% log-linear 63-marker perimeter-to-interior compression ratio eps_comp + 25% self-calibrated photometric-stereo Winkler indentation volume, anchored strictly on CAL_00..CAL_03)",
+  "features": {
+    "CAL_00": {
+      "eps_comp": 0.00257,
+      "pk_eps_frame": 12,
+      "winkler_vol": 6.427,
+      "pk_vol_frame": 3,
+      "cal_force_n": 0.0
+    },
+    "CAL_01": {
+      "eps_comp": 0.01699,
+      "pk_eps_frame": 47,
+      "winkler_vol": 412.555,
+      "pk_vol_frame": 29,
+      "cal_force_n": 6.27
+    },
+    "CAL_02": {
+      "eps_comp": 0.01992,
+      "pk_eps_frame": 45,
+      "winkler_vol": 453.348,
+      "pk_vol_frame": 57,
+      "cal_force_n": 14.76
+    },
+    "CAL_03": {
+      "eps_comp": 0.0496,
+      "pk_eps_frame": 45,
+      "winkler_vol": 864.245,
+      "pk_vol_frame": 45,
+      "cal_force_n": 25.38
+    },
+    "CLIP_01": {
+      "eps_comp": 0.03912,
+      "pk_eps_frame": 46,
+      "winkler_vol": 602.293,
+      "pk_vol_frame": 46,
+      "cal_force_n": null
+    },
+    "CLIP_02": {
+      "eps_comp": 0.01495,
+      "pk_eps_frame": 33,
+      "winkler_vol": 294.723,
+      "pk_vol_frame": 0,
+      "cal_force_n": null
+    },
+    "CLIP_03": {
+      "eps_comp": 0.07698,
+      "pk_eps_frame": 45,
+      "winkler_vol": 792.977,
+      "pk_vol_frame": 45,
+      "cal_force_n": null
+    },
+    "CLIP_04": {
+      "eps_comp": 0.0131,
+      "pk_eps_frame": 39,
+      "winkler_vol": 364.954,
+      "pk_vol_frame": 17,
+      "cal_force_n": null
+    },
+    "CLIP_05": {
+      "eps_comp": 0.04402,
+      "pk_eps_frame": 45,
+      "winkler_vol": 532.355,
+      "pk_vol_frame": 45,
+      "cal_force_n": null
+    },
+    "CLIP_06": {
+      "eps_comp": 0.01601,
+      "pk_eps_frame": 14,
+      "winkler_vol": 375.755,
+      "pk_vol_frame": 35,
+      "cal_force_n": null
+    },
+    "CLIP_07": {
+      "eps_comp": 0.02067,
+      "pk_eps_frame": 56,
+      "winkler_vol": 436.337,
+      "pk_vol_frame": 56,
+      "cal_force_n": null
+    }
+  },
+  "prediction": {
+    "ascending_normal_force_order": [
+      "CLIP_04",
+      "CLIP_02",
+      "CLIP_06",
+      "CLIP_07",
+      "CLIP_01",
+      "CLIP_05",
+      "CLIP_03"
+    ],
+    "peak_normal_forces_n": {
+      "CLIP_01": 20.693,
+      "CLIP_02": 6.617,
+      "CLIP_03": 30.369,
+      "CLIP_04": 5.686,
+      "CLIP_05": 21.461,
+      "CLIP_06": 8.146,
+      "CLIP_07": 11.697
+    }
+  },
+  "verifier_reward": 1,
+  "verifier_report": {
+    "reward": 1,
+    "order_exact_match": true,
+    "expected_order": [
+      "CLIP_04",
+      "CLIP_02",
+      "CLIP_06",
+      "CLIP_07",
+      "CLIP_01",
+      "CLIP_05",
+      "CLIP_03"
+    ],
+    "pred_order": [
+      "CLIP_04",
+      "CLIP_02",
+      "CLIP_06",
+      "CLIP_07",
+      "CLIP_01",
+      "CLIP_05",
+      "CLIP_03"
+    ],
+    "mre": 0.15878077419563533,
+    "mre_ok": true,
+    "all_clips_within_tol": true,
+    "per_clip": {
+      "CLIP_01": {
+        "gt_n": 18.705,
+        "pred_n": 20.693,
+        "abs_err_n": 1.988000000000003,
+        "rel_err": 0.10628174284950566,
+        "ok": true
+      },
+      "CLIP_02": {
+        "gt_n": 7.832,
+        "pred_n": 6.617,
+        "abs_err_n": 1.2149999999999999,
+        "rel_err": 0.15513278855975485,
+        "ok": true
+      },
+      "CLIP_03": {
+        "gt_n": 26.651,
+        "pred_n": 30.369,
+        "abs_err_n": 3.718,
+        "rel_err": 0.1395069603391993,
+        "ok": true
+      },
+      "CLIP_04": {
+        "gt_n": 4.619,
+        "pred_n": 5.686,
+        "abs_err_n": 1.0670000000000002,
+        "rel_err": 0.23100238146785024,
+        "ok": true
+      },
+      "CLIP_05": {
+        "gt_n": 21.373,
+        "pred_n": 21.461,
+        "abs_err_n": 0.08799999999999741,
+        "rel_err": 0.004117344312918047,
+        "ok": true
+      },
+      "CLIP_06": {
+        "gt_n": 11.461,
+        "pred_n": 8.146,
+        "abs_err_n": 3.3149999999999995,
+        "rel_err": 0.2892417764592967,
+        "ok": true
+      },
+      "CLIP_07": {
+        "gt_n": 14.373,
+        "pred_n": 11.697,
+        "abs_err_n": 2.676,
+        "rel_err": 0.18618242538092258,
+        "ok": true
+      }
+    }
+  }
+}
