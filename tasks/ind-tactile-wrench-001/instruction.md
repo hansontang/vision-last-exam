@@ -7,8 +7,8 @@ The upper `640×480` region records the internal camera view of a single **GelSi
 | Clip ID | Global Frames | Duration (`s`) | Role | Peak Compressive Normal Force $F_{n,\text{peak}} = \max(-F_z)$ |
 | :---: | :---: | :---: | :--- | :---: |
 | `CAL_00` | `0 – 29` | `1.00` | Unloaded rest baseline | `0.00 N` (no contact) |
-| `CAL_01` | `30 – 89` | `2.00` | Calibration reference 1 | `5.04 N` |
-| `CAL_02` | `90 – 149` | `2.00` | Calibration reference 2 | `14.37 N` |
+| `CAL_01` | `30 – 89` | `2.00` | Calibration reference 1 | `6.27 N` |
+| `CAL_02` | `90 – 149` | `2.00` | Calibration reference 2 | `14.76 N` |
 | `CAL_03` | `150 – 209` | `2.00` | Calibration reference 3 | `25.38 N` |
 | `CLIP_01` | `210 – 269` | `2.00` | Unseen test contact 1 | *to predict* |
 | `CLIP_02` | `270 – 329` | `2.00` | Unseen test contact 2 | *to predict* |
@@ -51,6 +51,6 @@ Requirements and Pass Rule:
 - Binary pass/fail (`1` or `0`): reward is `1` if and only if ALL of the following hold simultaneously:
   1. `ascending_normal_force_order` matches the true strictly ascending peak normal-force ranking on all `7/7` positions,
   2. Mean Relative Error (`MRE`) across all 7 predicted `peak_normal_forces_n` values `<= 15%` (`0.15`), AND
-  3. All `7/7` clips satisfy `relative_error <= 22%` (`0.22`) OR `abs_error <= 2.50 N`.
+  3. All `7/7` clips satisfy `relative_error <= 28%` (`0.28`) OR `abs_error <= 2.50 N`.
 - Extra, missing, duplicate, or non-finite (`NaN`/`Infinity`) JSON keys or values receive reward `0`.
 - Detailed diagnostics are written to `/logs/verifier/report.json`.

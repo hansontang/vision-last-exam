@@ -13,8 +13,8 @@ cat <<'EOF' > "$workspace/answer.json"
     "CLIP_03"
   ],
   "peak_normal_forces_n": {
-    "CLIP_01": 19.192,
-    "CLIP_02": 14.76,
+    "CLIP_01": 18.705,
+    "CLIP_02": 14.373,
     "CLIP_03": 26.651,
     "CLIP_04": 4.619,
     "CLIP_05": 21.373,

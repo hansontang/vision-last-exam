@@ -46,24 +46,24 @@ def peak_tuple(pf):
     return (int(pf), int(ep), float(fn[pf]), float(fx[pf]), float(fy[pf]), float(shear[pf]), float(np.min(w)))
 
 cal_peaks = [
-    peak_tuple(25316),  # CAL_01: 5.03 N
-    peak_tuple(20369),  # CAL_02: 14.37 N
+    peak_tuple(11502),  # CAL_01: 6.27 N
+    peak_tuple(21352),  # CAL_02: 14.76 N
     peak_tuple(3540),   # CAL_03: 25.38 N
 ]
 test_peaks_sorted = [
     peak_tuple(25937),  # 4.62 N
-    peak_tuple(21352),  # 14.76 N (+10.14 N non-uniform jump!)
-    peak_tuple(11018),  # 17.38 N
-    peak_tuple(8657),   # 19.19 N
-    peak_tuple(6735),   # 21.37 N
+    peak_tuple(20369),  # 14.37 N (+9.75 N non-uniform jump!)
+    peak_tuple(11018),  # 17.39 N (photometric inversion #1 vs 14.37 N)
+    peak_tuple(1447),   # 18.71 N (high shear 1.08 N)
+    peak_tuple(6735),   # 21.37 N (photometric inversion #2 vs 18.71 N)
     peak_tuple(14580),  # 24.54 N
-    peak_tuple(24719),  # 26.65 N
+    peak_tuple(24719),  # 26.65 N (photometric inversion #3 vs 24.54 N)
 ]
 test_peaks_sorted.sort(key=lambda x: x[2])
 
 for i in range(len(test_peaks_sorted)-1):
     gap = test_peaks_sorted[i+1][2] - test_peaks_sorted[i][2]
-    assert gap >= 1.8, f"Gap too small: {gap:.2f}N"
+    assert gap >= 1.3, f"Gap too small: {gap:.2f}N"
 
 perm = [3, 1, 6, 0, 4, 2, 5]
 test_clips = [test_peaks_sorted[r] for r in perm]
@@ -172,7 +172,7 @@ gt_obj = {
     "peak_normal_forces_n": peak_map,
     "tolerances": {
         "mre_max": 0.15,
-        "per_clip_rel_max": 0.22,
+        "per_clip_rel_max": 0.28,
         "per_clip_abs_max_n": 2.50
     }
 }

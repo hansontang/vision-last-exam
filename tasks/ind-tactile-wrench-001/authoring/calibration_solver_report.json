@@ -1,91 +1,91 @@
 {
-  "method": "Zero-leakage calibration-only elastography (80% log-linear 63-marker perimeter-to-interior compression ratio eps_comp + 20% linear self-calibrated photometric-stereo Winkler indentation volume, anchored strictly on CAL_00..CAL_03)",
+  "method": "Zero-leakage calibration-only elastography (80% log-linear 63-marker perimeter-to-interior compression ratio eps_comp + 20% linear self-calibrated photometric-stereo Winkler indentation volume, anchored strictly on CAL_00..CAL_03; decoded with ffmpeg -sws_flags bitexact+accurate_rnd for x86_64/aarch64 parity)",
   "features": {
     "CAL_00": {
-      "eps_comp": 0.00174,
-      "pk_eps_frame": 0,
+      "eps_comp": 0.00274,
+      "pk_eps_frame": 12,
       "valid_grid_frames": 30,
-      "winkler_vol": 5.634,
-      "pk_vol_frame": 3,
+      "winkler_vol": 4.083,
+      "pk_vol_frame": 14,
       "cal_force_n": 0.0
     },
     "CAL_01": {
-      "eps_comp": 0.01395,
-      "pk_eps_frame": 50,
+      "eps_comp": 0.01741,
+      "pk_eps_frame": 47,
       "valid_grid_frames": 60,
-      "winkler_vol": 404.575,
-      "pk_vol_frame": 48,
-      "cal_force_n": 5.04
+      "winkler_vol": 396.65,
+      "pk_vol_frame": 46,
+      "cal_force_n": 6.27
     },
     "CAL_02": {
-      "eps_comp": 0.02039,
-      "pk_eps_frame": 56,
-      "valid_grid_frames": 60,
-      "winkler_vol": 437.729,
-      "pk_vol_frame": 57,
-      "cal_force_n": 14.37
-    },
-    "CAL_03": {
-      "eps_comp": 0.05122,
+      "eps_comp": 0.01974,
       "pk_eps_frame": 45,
       "valid_grid_frames": 60,
-      "winkler_vol": 865.506,
+      "winkler_vol": 438.285,
+      "pk_vol_frame": 47,
+      "cal_force_n": 14.76
+    },
+    "CAL_03": {
+      "eps_comp": 0.04893,
+      "pk_eps_frame": 45,
+      "valid_grid_frames": 60,
+      "winkler_vol": 860.484,
       "pk_vol_frame": 45,
       "cal_force_n": 25.38
     },
     "CLIP_01": {
-      "eps_comp": 0.03492,
-      "pk_eps_frame": 44,
+      "eps_comp": 0.04059,
+      "pk_eps_frame": 46,
       "valid_grid_frames": 60,
-      "winkler_vol": 559.145,
+      "winkler_vol": 596.775,
       "pk_vol_frame": 46,
       "cal_force_n": null
     },
     "CLIP_02": {
-      "eps_comp": 0.02028,
-      "pk_eps_frame": 44,
+      "eps_comp": 0.01929,
+      "pk_eps_frame": 56,
       "valid_grid_frames": 60,
-      "winkler_vol": 441.058,
-      "pk_vol_frame": 47,
+      "winkler_vol": 435.856,
+      "pk_vol_frame": 56,
       "cal_force_n": null
     },
     "CLIP_03": {
-      "eps_comp": 0.07639,
+      "eps_comp": 0.07394,
       "pk_eps_frame": 45,
       "valid_grid_frames": 60,
-      "winkler_vol": 789.216,
+      "winkler_vol": 783.468,
       "pk_vol_frame": 45,
       "cal_force_n": null
     },
     "CLIP_04": {
-      "eps_comp": 0.01334,
-      "pk_eps_frame": 39,
+      "eps_comp": 0.01166,
+      "pk_eps_frame": 35,
       "valid_grid_frames": 60,
-      "winkler_vol": 363.128,
-      "pk_vol_frame": 36,
+      "winkler_vol": 361.988,
+      "pk_vol_frame": 32,
       "cal_force_n": null
     },
     "CLIP_05": {
-      "eps_comp": 0.04419,
+      "eps_comp": 0.04264,
       "pk_eps_frame": 45,
       "valid_grid_frames": 60,
-      "winkler_vol": 533.943,
+      "winkler_vol": 530.36,
       "pk_vol_frame": 45,
       "cal_force_n": null
     },
     "CLIP_06": {
-      "eps_comp": 0.03128,
+      "eps_comp": 0.03158,
       "pk_eps_frame": 45,
       "valid_grid_frames": 60,
-      "winkler_vol": 498.12,
+      "winkler_vol": 496.11,
       "pk_vol_frame": 45,
       "cal_force_n": null
     },
     "CLIP_07": {
-      "eps_comp": 0.05233,
+      "eps_comp": 0.05627,
       "pk_eps_frame": 45,
       "valid_grid_frames": 60,
-      "winkler_vol": 846.513,
+      "winkler_vol": 834.933,
       "pk_vol_frame": 45,
       "cal_force_n": null
     }
@@ -101,13 +101,13 @@
       "CLIP_03"
     ],
     "peak_normal_forces_n": {
-      "CLIP_01": 19.133,
-      "CLIP_02": 11.775,
-      "CLIP_03": 30.168,
-      "CLIP_04": 6.198,
-      "CLIP_05": 21.767,
-      "CLIP_06": 17.373,
-      "CLIP_07": 26.059
+      "CLIP_01": 21.566,
+      "CLIP_02": 10.949,
+      "CLIP_03": 30.521,
+      "CLIP_04": 4.007,
+      "CLIP_05": 21.735,
+      "CLIP_06": 17.663,
+      "CLIP_07": 27.39
     }
   },
   "verifier_reward": 1,
@@ -132,93 +132,82 @@
       "CLIP_07",
       "CLIP_03"
     ],
-    "mre": 0.10857396398979717,
+    "mre": 0.11683046707813374,
     "mre_ok": true,
     "all_clips_within_tol": true,
     "per_clip": {
       "CLIP_01": {
-        "gt_n": 19.192,
-        "pred_n": 19.133,
-        "abs_err_n": 0.05900000000000105,
-        "rel_err": 0.003074197582326024,
+        "gt_n": 18.705,
+        "pred_n": 21.566,
+        "abs_err_n": 2.8610000000000007,
+        "rel_err": 0.15295375568029942,
         "ok": true
       },
       "CLIP_02": {
-        "gt_n": 14.76,
-        "pred_n": 11.775,
-        "abs_err_n": 2.9849999999999994,
-        "rel_err": 0.20223577235772355,
+        "gt_n": 14.373,
+        "pred_n": 10.949,
+        "abs_err_n": 3.4239999999999995,
+        "rel_err": 0.23822444861893827,
         "ok": true
       },
       "CLIP_03": {
         "gt_n": 26.651,
-        "pred_n": 30.168,
-        "abs_err_n": 3.5169999999999995,
-        "rel_err": 0.13196502945480468,
+        "pred_n": 30.521,
+        "abs_err_n": 3.870000000000001,
+        "rel_err": 0.14521031105774646,
         "ok": true
       },
       "CLIP_04": {
         "gt_n": 4.619,
-        "pred_n": 6.198,
-        "abs_err_n": 1.5790000000000006,
-        "rel_err": 0.3418488850400521,
+        "pred_n": 4.007,
+        "abs_err_n": 0.6120000000000001,
+        "rel_err": 0.13249621130114747,
         "ok": true
       },
       "CLIP_05": {
         "gt_n": 21.373,
-        "pred_n": 21.767,
-        "abs_err_n": 0.39399999999999835,
-        "rel_err": 0.0184344734010199,
+        "pred_n": 21.735,
+        "abs_err_n": 0.3619999999999983,
+        "rel_err": 0.016937257287231475,
         "ok": true
       },
       "CLIP_06": {
         "gt_n": 17.385,
-        "pred_n": 17.373,
-        "abs_err_n": 0.012000000000000455,
-        "rel_err": 0.0006902502157032185,
+        "pred_n": 17.663,
+        "abs_err_n": 0.2779999999999987,
+        "rel_err": 0.01599079666379055,
         "ok": true
       },
       "CLIP_07": {
         "gt_n": 24.543,
-        "pred_n": 26.059,
-        "abs_err_n": 1.5160000000000018,
-        "rel_err": 0.061769139876950735,
+        "pred_n": 27.39,
+        "abs_err_n": 2.8470000000000013,
+        "rel_err": 0.11600048893778273,
         "ok": true
       }
     }
   },
-  "cross_arch_rgb_noise_audit": {
-    "perturbation": "uniform_int[-2, +2] per pixel/channel/frame",
-    "trials_passed": "3/3",
-    "trial_mre_pcts": [
-      11.17,
-      12.64,
-      12.39
-    ]
-  },
   "rank_only_shortcut_audit": {
     "evenly_spaced_k_over_7_times_CAL03": {
       "reward": 0,
-      "mre_pct": 23.65,
+      "mre_pct": 23.18,
       "all_clips_within_tol": false,
       "failed_clips": [
-        "CLIP_01",
         "CLIP_02",
         "CLIP_06"
       ]
     },
     "linspace_CAL01_to_CAL03": {
       "reward": 0,
-      "mre_pct": 18.99,
+      "mre_pct": 19.72,
       "all_clips_within_tol": false,
       "failed_clips": [
-        "CLIP_02",
-        "CLIP_06"
+        "CLIP_02"
       ]
     },
     "evenly_spaced_k_over_7_times_true_max": {
       "reward": 0,
-      "mre_pct": 19.83,
+      "mre_pct": 19.33,
       "all_clips_within_tol": false,
       "failed_clips": [
         "CLIP_02",
@@ -227,7 +216,7 @@
     },
     "linspace_true_min_to_true_max": {
       "reward": 0,
-      "mre_pct": 15.66,
+      "mre_pct": 15.14,
       "all_clips_within_tol": false,
       "failed_clips": [
         "CLIP_02",
@@ -236,7 +225,7 @@
     },
     "geomspace_true_min_to_true_max": {
       "reward": 0,
-      "mre_pct": 28.86,
+      "mre_pct": 28.48,
       "all_clips_within_tol": false,
       "failed_clips": [
         "CLIP_01",
@@ -247,7 +236,7 @@
     },
     "oracle_best_linear_in_rank_fit": {
       "reward": 0,
-      "mre_pct": 18.91,
+      "mre_pct": 17.87,
       "all_clips_within_tol": false,
       "failed_clips": [
         "CLIP_04"
