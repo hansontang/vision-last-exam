@@ -51,6 +51,6 @@ Requirements and Pass Rule:
 - Binary pass/fail (`1` or `0`): reward is `1` if and only if ALL of the following hold simultaneously:
   1. `ascending_normal_force_order` matches the true strictly ascending peak normal-force ranking on all `7/7` positions,
   2. Mean Relative Error (`MRE`) across all 7 predicted `peak_normal_forces_n` values `<= 15%` (`0.15`), AND
-  3. All `7/7` clips satisfy `relative_error <= 28%` (`0.28`) OR `abs_error <= 2.50 N`.
+  3. All `7/7` clips satisfy `relative_error <= 20%` (`0.20`) OR `abs_error <= 2.00 N`.
 - Extra, missing, duplicate, or non-finite (`NaN`/`Infinity`) JSON keys or values receive reward `0`.
 - Detailed diagnostics are written to `/logs/verifier/report.json`.

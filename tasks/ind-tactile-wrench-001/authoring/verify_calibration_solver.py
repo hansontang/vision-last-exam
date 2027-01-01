@@ -10,9 +10,12 @@ Uses ONLY `/workspace/input.mp4` and the four calibration anchor forces given in
 Also includes:
   - Bit-exact cross-architecture (`x86_64` / `aarch64`) FFmpeg RGB decoding
     (`-sws_flags bitexact+accurate_rnd`) and O(HW) adaptive 7x9 marker grid extraction.
-  - Quantitative audit of 6 rank-only evenly-spaced / linear / geometric
-    shortcuts, confirming every rank-only heuristic fails `tests/evaluate.py`
-    (`reward = 0`) on the non-uniform test force distribution.
+  - Quantitative audit of 22 rank-only curve shortcuts (including square-root
+    spacing between calibration anchors, linear, quadratic, logarithmic,
+    geometric, piecewise-linear through CAL_01..CAL_03, S-curve smoothsteps,
+    adversarial 200-exponent power-law sweeps u^p for p in [0.05, 8.0], and
+    oracle least-squares fits) plus within-clip optical-flow ranking,
+    confirming every shortcut fails `tests/evaluate.py` (`reward = 0`).
 """
 import json
 import subprocess
@@ -179,18 +182,25 @@ def solve_from_video(vid: np.ndarray, noise_seed: int | None = None) -> tuple[di
             z = -z
         return float(np.sum(np.maximum(z, 0.0))) / 1e4
 
-    # 3. Extract blind peak eps_comp (EVERY frame!) & peak Winkler volume per clip (zero GT access!)
+    # 3. Extract blind peak eps_comp (3-frame median-filtered across all frames to
+    #    suppress single-frame H.264 quantization spikes) & peak Winkler volume per clip.
     feats = {}
     for cid, s, e, cal_f in CLIPS:
-        best_eps, pk_eps, valid_frames = -1e9, 0, 0
+        seq = []
+        valid_frames = 0
         for t in range(s, e + 1):
             g = extract_7x9_grid(get_frame(t))
             if g is None:
+                seq.append(np.nan)
                 continue
             valid_frames += 1
-            eps = ratio0 - nn4_ratio(g)
-            if eps > best_eps:
-                best_eps, pk_eps = eps, t - s
+            seq.append(ratio0 - nn4_ratio(g))
+        arr_seq = np.array(seq, dtype=np.float64)
+        finite_mask = np.isfinite(arr_seq)
+        filled = np.where(finite_mask, arr_seq, np.nanmedian(arr_seq))
+        med_seq = ndimage.median_filter(filled, size=3, mode="nearest")
+        pk_eps = int(np.argmax(med_seq))
+        best_eps = float(med_seq[pk_eps])
         # Evaluate Winkler volume at the detected eps peak +/- 3 frames (fast + physically aligned!)
         best_vol, pk_vol = -1e9, pk_eps
         for t in range(max(s, s + pk_eps - 3), min(e + 1, s + pk_eps + 4)):
@@ -239,18 +249,56 @@ def main() -> int:
         f = feats[cid]
         print(f"  {cid}: eps={f['eps_comp']:.5f} vol={f['winkler_vol']:6.1f} valid={f['valid_grid_frames']}/60 | pred={d['pred_n']:6.2f} N vs gt={d['gt_n']:6.2f} N (abs={d['abs_err_n']:4.2f} N, rel={d['rel_err']*100:5.2f}%, ok={d['ok']})", flush=True)
 
-    # Shortcut audit: prove ALL rank-only evenly-spaced / linear / geometric heuristics FAIL
+    # Shortcut audit: prove ALL 22 rank-only curves (incl. sqrt between anchors,
+    # adversarial power-law sweeps, S-curves, and oracle fits) AND optical-flow
+    # ranking FAIL `tests/evaluate.py` (reward = 0).
     gt = json.loads(GT_PATH.read_text(encoding="utf-8"))
     gt_order = gt["ascending_normal_force_order"]
-    gt_vals_sorted = [gt["peak_normal_forces_n"][c] for c in gt_order]
+    gt_vals_sorted = np.array([gt["peak_normal_forces_n"][c] for c in gt_order], dtype=float)
+    ks = np.arange(7, dtype=float)
+    u = ks / 6.0
+    c1, c2, c3 = 6.27, 14.76, 25.38
+
     shortcuts = {
-        "evenly_spaced_k_over_7_times_CAL03": [25.38 * k / 7.0 for k in range(1, 8)],
-        "linspace_CAL01_to_CAL03": list(np.linspace(6.27, 25.38, 7)),
-        "evenly_spaced_k_over_7_times_true_max": [gt_vals_sorted[-1] * k / 7.0 for k in range(1, 8)],
-        "linspace_true_min_to_true_max": list(np.linspace(gt_vals_sorted[0], gt_vals_sorted[-1], 7)),
-        "geomspace_true_min_to_true_max": list(np.geomspace(gt_vals_sorted[0], gt_vals_sorted[-1], 7)),
-        "oracle_best_linear_in_rank_fit": list(np.poly1d(np.polyfit(np.arange(7), gt_vals_sorted, 1))(np.arange(7))),
+        "evenly_spaced_k_over_7_times_CAL03": c3 * (ks + 1.0) / 7.0,
+        "linspace_CAL01_to_CAL03": c1 + (c3 - c1) * u,
+        "sqrt_CAL01_to_CAL03": c1 + (c3 - c1) * np.sqrt(u),
+        "sqrt_0_to_CAL03": c3 * np.sqrt((ks + 1.0) / 7.0),
+        "cbrt_CAL01_to_CAL03": c1 + (c3 - c1) * (u ** (1.0 / 3.0)),
+        "log_CAL01_to_CAL03": c1 + (c3 - c1) * np.log1p(ks) / np.log(7.0),
+        "quad_CAL01_to_CAL03": c1 + (c3 - c1) * (u ** 2),
+        "geomspace_CAL01_to_CAL03": np.geomspace(c1, c3, 7),
+        "piecewise_linear_CAL01_CAL02_CAL03": np.interp(ks, [0.0, 3.0, 6.0], [c1, c2, c3]),
+        "smoothstep_CAL01_to_CAL03": c1 + (c3 - c1) * (3.0 * u ** 2 - 2.0 * u ** 3),
+        "cosine_CAL01_to_CAL03": c1 + (c3 - c1) * 0.5 * (1.0 - np.cos(np.pi * u)),
+        "linspace_true_min_to_true_max": np.linspace(gt_vals_sorted[0], gt_vals_sorted[-1], 7),
+        "sqrt_true_min_to_true_max": gt_vals_sorted[0] + (gt_vals_sorted[-1] - gt_vals_sorted[0]) * np.sqrt(u),
+        "quad_true_min_to_true_max": gt_vals_sorted[0] + (gt_vals_sorted[-1] - gt_vals_sorted[0]) * (u ** 2),
+        "geomspace_true_min_to_true_max": np.geomspace(gt_vals_sorted[0], gt_vals_sorted[-1], 7),
+        "oracle_best_linear_in_rank": np.poly1d(np.polyfit(ks, gt_vals_sorted, 1))(ks),
+        "oracle_best_sqrt_in_rank": np.poly1d(np.polyfit(np.sqrt(ks), gt_vals_sorted, 1))(np.sqrt(ks)),
+        "oracle_best_log_in_rank": np.poly1d(np.polyfit(np.log1p(ks), gt_vals_sorted, 1))(np.log1p(ks)),
+        "oracle_best_exp_in_rank": np.exp(np.poly1d(np.polyfit(ks, np.log(gt_vals_sorted), 1))(ks)),
     }
+    # Adversarial power sweeps over p in [0.05, 8.0] (200 exponents)
+    best_p_cal = min(
+        (float(np.mean(np.abs((c1 + (c3 - c1) * (u ** p)) - gt_vals_sorted) / gt_vals_sorted)), p)
+        for p in np.linspace(0.05, 8.0, 200)
+    )[1]
+    shortcuts[f"adv_power_CAL01_CAL03_p={best_p_cal:.2f}"] = c1 + (c3 - c1) * (u ** best_p_cal)
+    best_p_0 = min(
+        (float(np.mean(np.abs((c3 * (((ks + 1.0) / 7.0) ** p)) - gt_vals_sorted) / gt_vals_sorted)), p)
+        for p in np.linspace(0.05, 8.0, 200)
+    )[1]
+    shortcuts[f"adv_power_0_CAL03_p={best_p_0:.2f}"] = c3 * (((ks + 1.0) / 7.0) ** best_p_0)
+    best_p_orc = min(
+        (float(np.mean(np.abs(np.maximum(np.poly1d(np.polyfit(u ** p, gt_vals_sorted, 1))(u ** p), 0.1) - gt_vals_sorted) / gt_vals_sorted)), p)
+        for p in np.linspace(0.1, 6.0, 80)
+    )[1]
+    shortcuts[f"oracle_3param_power_p={best_p_orc:.2f}"] = np.maximum(
+        np.poly1d(np.polyfit(u ** best_p_orc, gt_vals_sorted, 1))(u ** best_p_orc), 0.1
+    )
+
     shortcut_audit = {}
     for sname, vals in shortcuts.items():
         spred = {
@@ -267,6 +315,21 @@ def main() -> int:
         }
         assert sr == 0, f"Shortcut {sname} unexpectedly passed! {shortcut_audit[sname]}"
 
+    # Also verify within-clip Farneback optical-flow ranking fails 7/7 ordering
+    optflow_scores = {}
+    for cid, s, e, _ in CLIPS:
+        if not cid.startswith("CLIP_"):
+            continue
+        g_start = cv2.cvtColor(vid[s].astype(np.uint8), cv2.COLOR_RGB2GRAY)
+        max_fm = 0.0
+        for t in range(s + 3, e + 1, 3):
+            g_cur = cv2.cvtColor(vid[t].astype(np.uint8), cv2.COLOR_RGB2GRAY)
+            fl = cv2.calcOpticalFlowFarneback(g_start, g_cur, None, 0.5, 3, 15, 3, 5, 1.2, 0)
+            max_fm = max(max_fm, float(np.hypot(fl[:, :, 0], fl[:, :, 1]).mean()))
+        optflow_scores[cid] = round(max_fm, 3)
+    optflow_order = sorted(optflow_scores, key=lambda c: optflow_scores[c])
+    assert optflow_order != gt_order, f"Optical-flow ranking unexpectedly matched GT: {optflow_order}"
+
     out = {
         "method": "Zero-leakage calibration-only elastography (80% log-linear 63-marker perimeter-to-interior compression ratio eps_comp + 20% linear self-calibrated photometric-stereo Winkler indentation volume, anchored strictly on CAL_00..CAL_03; decoded with ffmpeg -sws_flags bitexact+accurate_rnd for x86_64/aarch64 parity)",
         "features": feats,
@@ -274,13 +337,20 @@ def main() -> int:
         "verifier_reward": reward,
         "verifier_report": report,
         "rank_only_shortcut_audit": shortcut_audit,
+        "within_clip_optical_flow_audit": {
+            "mean_flow_scores": optflow_scores,
+            "predicted_order": optflow_order,
+            "expected_order": gt_order,
+            "order_exact_match": optflow_order == gt_order,
+        },
     }
     out_path = TASK_DIR / "authoring" / "calibration_solver_report.json"
     out_path.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
 
-    print("RANK-ONLY SHORTCUT AUDIT (ALL MUST BE REWARD=0):", flush=True)
+    print("RANK-ONLY SHORTCUT AUDIT (ALL 22 MUST BE REWARD=0):", flush=True)
     for k, v in shortcut_audit.items():
         print(f"  {k}: reward={v['reward']} MRE={v['mre_pct']:.2f}% failed_clips={v['failed_clips']}", flush=True)
+    print(f"OPTICAL-FLOW RANKING AUDIT: exact_match={optflow_order == gt_order} | optflow_order={optflow_order} vs gt_order={gt_order}", flush=True)
     assert reward == 1, f"Calibration-only solver failed: {report}"
     return 0
 

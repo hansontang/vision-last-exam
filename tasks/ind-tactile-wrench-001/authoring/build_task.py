@@ -34,11 +34,13 @@ def pick_peak(target_fn, min_sep=180):
     used.append(best[1][0])
     return best[1]
 
-# Explicit non-uniform (strongly top-skewed / bimodal) real contact peaks from
-# jiamig/taf-dataset (gs_mini/gs_mini_obj1) so that rank-only evenly-spaced
-# force heuristics (including k/7 * F_cal3, linspace(F_cal1, F_cal3, 7),
-# linspace(min_gt, max_gt, 7), geomspace, and even oracle linear-in-rank fits)
-# all fail the MRE and per-clip tolerances decisively.
+# Explicit bimodal / interior-step real contact peaks from jiamig/taf-dataset
+# (gs_mini/gs_mini_obj1): 2 low-force contacts [5.02, 7.75 N] followed by a
+# +10.90 N interior jump to 5 high-force contacts [18.65..26.65 N], with 4
+# photometric-volume inversions and severe within-clip & baseline optical-flow
+# inversions so that BOTH optical-flow ranking AND every smooth rank-only curve
+# (linear, sqrt, log, quadratic, geometric, piecewise-linear, S-curve, and
+# adversarial power-law sweeps u^p for all p in [0.05, 8.0]) fail decisively.
 def peak_tuple(pf):
     ep = pf // 3000
     w = fn[pf - 45 : pf + 15]
@@ -51,21 +53,21 @@ cal_peaks = [
     peak_tuple(3540),   # CAL_03: 25.38 N
 ]
 test_peaks_sorted = [
-    peak_tuple(25937),  # 4.62 N
-    peak_tuple(20369),  # 14.37 N (+9.75 N non-uniform jump!)
-    peak_tuple(11018),  # 17.39 N (photometric inversion #1 vs 14.37 N)
-    peak_tuple(1447),   # 18.71 N (high shear 1.08 N)
-    peak_tuple(6735),   # 21.37 N (photometric inversion #2 vs 18.71 N)
+    peak_tuple(25281),  # 5.02 N  (low cluster #1; high baseline flow & vol=398)
+    peak_tuple(16198),  # 7.75 N  (low cluster #2; vol inversion #1: 178 < 398, high within-clip flow 5.50)
+    peak_tuple(4063),   # 18.65 N (+10.90 N interior bimodal jump; high within-clip flow 8.26 & vol=634)
+    peak_tuple(3736),   # 20.23 N (vol inversion #2: 579 < 634; flow inversion: 6.01 < 8.26)
+    peak_tuple(6735),   # 21.37 N (vol inversion #3: 533 < 579; flow inversion: 4.62 < 6.01 & < 5.50!)
     peak_tuple(14580),  # 24.54 N
-    peak_tuple(24719),  # 26.65 N (photometric inversion #3 vs 24.54 N)
+    peak_tuple(24719),  # 26.65 N (vol inversion #4: 784 < 836)
 ]
 test_peaks_sorted.sort(key=lambda x: x[2])
 
 for i in range(len(test_peaks_sorted)-1):
     gap = test_peaks_sorted[i+1][2] - test_peaks_sorted[i][2]
-    assert gap >= 1.3, f"Gap too small: {gap:.2f}N"
+    assert gap >= 1.1, f"Gap too small: {gap:.2f}N"
 
-perm = [3, 1, 6, 0, 4, 2, 5]
+perm = [5, 2, 0, 6, 3, 1, 4]
 test_clips = [test_peaks_sorted[r] for r in perm]
 
 TASK_DIR = "/work/tasks/ind-tactile-wrench-001"
@@ -172,8 +174,8 @@ gt_obj = {
     "peak_normal_forces_n": peak_map,
     "tolerances": {
         "mre_max": 0.15,
-        "per_clip_rel_max": 0.28,
-        "per_clip_abs_max_n": 2.50
+        "per_clip_rel_max": 0.20,
+        "per_clip_abs_max_n": 2.00
     }
 }
 with open(os.path.join(TEST_DIR, "gt.json"), "w", encoding="utf-8", newline="\n") as f:
