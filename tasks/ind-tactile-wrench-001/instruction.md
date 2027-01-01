@@ -7,8 +7,8 @@ The upper `640×480` region records the internal camera view of a single **GelSi
 | Clip ID | Global Frames | Duration (`s`) | Role | Peak Compressive Normal Force $F_{n,\text{peak}} = \max(-F_z)$ |
 | :---: | :---: | :---: | :--- | :---: |
 | `CAL_00` | `0 – 29` | `1.00` | Unloaded rest baseline | `0.00 N` (no contact) |
-| `CAL_01` | `30 – 89` | `2.00` | Calibration reference 1 | `6.27 N` |
-| `CAL_02` | `90 – 149` | `2.00` | Calibration reference 2 | `14.76 N` |
+| `CAL_01` | `30 – 89` | `2.00` | Calibration reference 1 | `11.85 N` |
+| `CAL_02` | `90 – 149` | `2.00` | Calibration reference 2 | `14.46 N` |
 | `CAL_03` | `150 – 209` | `2.00` | Calibration reference 3 | `25.38 N` |
 | `CLIP_01` | `210 – 269` | `2.00` | Unseen test contact 1 | *to predict* |
 | `CLIP_02` | `270 – 329` | `2.00` | Unseen test contact 2 | *to predict* |

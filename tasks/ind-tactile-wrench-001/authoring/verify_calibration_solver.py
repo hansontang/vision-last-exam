@@ -4,8 +4,12 @@ Reproducible, zero-leakage calibration-only elastography reference solver for
 vle/ind-tactile-wrench-001.
 
 Uses ONLY `/workspace/input.mp4` and the four calibration anchor forces given in
-`instruction.md` (`CAL_00 = 0.00 N`, `CAL_01 = 6.27 N`, `CAL_02 = 14.76 N`,
+`instruction.md` (`CAL_00 = 0.00 N`, `CAL_01 = 11.85 N`, `CAL_02 = 14.46 N`,
 `CAL_03 = 25.38 N`). Does NOT read `tests/gt.json` during inference.
+
+Fits a pure 2-parameter Hertzian power-law compliance curve
+`F_n = K * eps_comp^alpha` (naturally satisfying `F_n(0) = 0`) strictly to
+`CAL_01..CAL_03` with zero ad-hoc feature blend weights.
 
 Also includes:
   - Bit-exact cross-architecture (`x86_64` / `aarch64`) FFmpeg RGB decoding
@@ -32,8 +36,8 @@ EVAL_PATH = TASK_DIR / "tests" / "evaluate.py"
 
 CLIPS = [
     ("CAL_00", 0, 29, 0.00),
-    ("CAL_01", 30, 89, 6.27),
-    ("CAL_02", 90, 149, 14.76),
+    ("CAL_01", 30, 89, 11.85),
+    ("CAL_02", 90, 149, 14.46),
     ("CAL_03", 150, 209, 25.38),
     ("CLIP_01", 210, 269, None),
     ("CLIP_02", 270, 329, None),
@@ -216,19 +220,18 @@ def solve_from_video(vid: np.ndarray, noise_seed: int | None = None) -> tuple[di
             "cal_force_n": cal_f,
         }
 
-    # 4. Fit strictly on CAL_01..CAL_03 (both log-linear in eps_comp & linear in winkler_vol,
-    #    using 80% shear-invariant eps_comp + 20% photometric-stereo Winkler volume).
+    # 4. Fit a pure 2-parameter Hertzian power-law compliance curve
+    #    F_n = K * eps_comp^alpha strictly on CAL_01..CAL_03 (zero blend weights,
+    #    automatically anchored at CAL_00: eps_comp = 0 -> F_n = 0).
     cal_pos = ["CAL_01", "CAL_02", "CAL_03"]
     y_pos = np.array([feats[c]["cal_force_n"] for c in cal_pos])
-    p_eps = np.poly1d(np.polyfit(np.log([feats[c]["eps_comp"] for c in cal_pos]), y_pos, 1))
-    p_vol = np.poly1d(np.polyfit([feats[c]["winkler_vol"] for c in cal_pos], y_pos, 1))
+    p_pow = np.poly1d(np.polyfit(np.log([feats[c]["eps_comp"] for c in cal_pos]), np.log(y_pos), 1))
 
     test_ids = [f"CLIP_{i:02d}" for i in range(1, 8)]
     pred_forces = {}
     for cid in test_ids:
-        f_e = float(p_eps(np.log(feats[cid]["eps_comp"])))
-        f_v = float(p_vol(feats[cid]["winkler_vol"]))
-        pred_forces[cid] = round(0.80 * f_e + 0.20 * f_v, 3)
+        f_e = float(np.exp(p_pow(np.log(feats[cid]["eps_comp"]))))
+        pred_forces[cid] = round(f_e, 3)
 
     pred_order = sorted(test_ids, key=lambda c: pred_forces[c])
     pred_obj = {
@@ -257,7 +260,7 @@ def main() -> int:
     gt_vals_sorted = np.array([gt["peak_normal_forces_n"][c] for c in gt_order], dtype=float)
     ks = np.arange(7, dtype=float)
     u = ks / 6.0
-    c1, c2, c3 = 6.27, 14.76, 25.38
+    c1, c2, c3 = 11.85, 14.46, 25.38
 
     shortcuts = {
         "evenly_spaced_k_over_7_times_CAL03": c3 * (ks + 1.0) / 7.0,
@@ -331,7 +334,7 @@ def main() -> int:
     assert optflow_order != gt_order, f"Optical-flow ranking unexpectedly matched GT: {optflow_order}"
 
     out = {
-        "method": "Zero-leakage calibration-only elastography (80% log-linear 63-marker perimeter-to-interior compression ratio eps_comp + 20% linear self-calibrated photometric-stereo Winkler indentation volume, anchored strictly on CAL_00..CAL_03; decoded with ffmpeg -sws_flags bitexact+accurate_rnd for x86_64/aarch64 parity)",
+        "method": "Zero-leakage pure 2-parameter Hertzian power-law elastography (F_n = K * eps_comp^alpha on 3-frame median-filtered 63-marker perimeter-to-interior compression ratio eps_comp, anchored strictly on CAL_00..CAL_03 with zero blend weights; decoded with ffmpeg -sws_flags bitexact+accurate_rnd for x86_64/aarch64 parity)",
         "features": feats,
         "prediction": pred_obj,
         "verifier_reward": reward,

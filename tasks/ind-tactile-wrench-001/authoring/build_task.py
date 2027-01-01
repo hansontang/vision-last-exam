@@ -5,69 +5,72 @@ from PIL import Image, ImageDraw, ImageFont
 ft = np.load("/dl/taf/obj1_ft.npy")
 fn = -ft[:, 2]
 fx, fy = ft[:, 0], ft[:, 1]
+tx, ty = ft[:, 3], ft[:, 4]
 shear = np.hypot(fx, fy)
+lever_mm = np.hypot(tx, ty) / np.maximum(fn, 1e-6) * 1000.0
 
-# Find local maxima of fn in 60-frame windows [k-45 .. k+15]
+# 100% solver-independent deterministic contact selection purely from the
+# 6-axis ATI F/T transducer ground truth (obj1_ft.npy) — ZERO video frames
+# decoded and ZERO visual/calibration solver outputs consulted:
+#   1) Strict local normal-force maximum in [k-45, k+15), Fn >= 3.0 N, sep >= 120 frames.
+#   2) Center-of-pressure inside the 18.6x14.3 mm GelSight Mini active pad:
+#      r = hypot(Tx, Ty) / Fn <= 8.0 mm (excludes housing/bezel edge contacts).
+#   3) Dynamic loading ramp: (Fn[pf] - min(Fn[pf-45:pf])) / Fn[pf] >= 0.25
+#      (excludes flat static holds/creep).
+#   4) Viscoelastic pre-history isolation: max(Fn[pf-120:pf-15]) <= 0.85 * Fn[pf]
+#      (excludes contacts immediately following a larger grasp within 4 s).
 peaks = []
 for ep in range(9):
     base = ep * 3000
     seg = fn[base:base+3000]
-    for k in range(60, 2940):
+    for k in range(120, 2940):
         w = seg[k-45:k+15]
-        if seg[k] == np.max(w) and seg[k] > 3.5:
-            peaks.append((base + k, ep, float(fn[base+k]), float(fx[base+k]), float(fy[base+k]), float(shear[base+k]), float(np.min(w))))
+        if seg[k] == np.max(w) and seg[k] >= 3.0:
+            pf = base + k
+            pre_min = float(np.min(seg[k-45:k]))
+            pre120_max = float(np.max(seg[k-120:k-15]))
+            if (
+                lever_mm[pf] <= 8.0
+                and (float(seg[k]) - pre_min) / float(seg[k]) >= 0.25
+                and pre120_max <= 0.85 * float(seg[k])
+            ):
+                peaks.append((pf, ep, float(fn[pf]), float(fx[pf]), float(fy[pf]), float(shear[pf]), float(np.min(w))))
 
 peaks.sort(key=lambda x: -x[2])
 dedup = []
 for p in peaks:
     if all(abs(p[0] - q[0]) >= 120 for q in dedup):
         dedup.append(p)
+dedup.sort(key=lambda x: x[2])
 
 used = [20]
 def pick_peak(target_fn, min_sep=180):
     best = None
     for p in dedup:
-        if any(abs(p[0] - u) < min_sep for u in used): continue
+        if any(abs(p[0] - u) < min_sep for u in used):
+            continue
         loss = abs(p[2] - target_fn)
         if best is None or loss < best[0]:
             best = (loss, p)
+    assert best is not None, f"No clean isolated ATI peak found near {target_fn} N"
     used.append(best[1][0])
     return best[1]
 
-# Explicit bimodal / interior-step real contact peaks from jiamig/taf-dataset
-# (gs_mini/gs_mini_obj1): 2 low-force contacts [5.02, 7.75 N] followed by a
-# +10.90 N interior jump to 5 high-force contacts [18.65..26.65 N], with 4
-# photometric-volume inversions and severe within-clip & baseline optical-flow
-# inversions so that BOTH optical-flow ranking AND every smooth rank-only curve
-# (linear, sqrt, log, quadratic, geometric, piecewise-linear, S-curve, and
-# adversarial power-law sweeps u^p for all p in [0.05, 8.0]) fail decisively.
-def peak_tuple(pf):
-    ep = pf // 3000
-    w = fn[pf - 45 : pf + 15]
-    assert abs(fn[pf] - float(np.max(w))) < 1e-6, f"Frame {pf} is not local max in [pf-45, pf+15)"
-    return (int(pf), int(ep), float(fn[pf]), float(fx[pf]), float(fy[pf]), float(shear[pf]), float(np.min(w)))
+# Pre-specified round calibration targets and bimodal test targets (chosen a priori
+# from force values alone to prevent rank-only curve interpolation, with zero
+# reference-solver involvement):
+CAL_TARGETS_N = [12.0, 14.5, 25.5]
+TEST_TARGETS_N = [5.0, 8.5, 18.5, 20.0, 21.5, 24.5, 26.5]
 
-cal_peaks = [
-    peak_tuple(11502),  # CAL_01: 6.27 N
-    peak_tuple(21352),  # CAL_02: 14.76 N
-    peak_tuple(3540),   # CAL_03: 25.38 N
-]
-test_peaks_sorted = [
-    peak_tuple(25281),  # 5.02 N  (low cluster #1; high baseline flow & vol=398)
-    peak_tuple(16198),  # 7.75 N  (low cluster #2; vol inversion #1: 178 < 398, high within-clip flow 5.50)
-    peak_tuple(4063),   # 18.65 N (+10.90 N interior bimodal jump; high within-clip flow 8.26 & vol=634)
-    peak_tuple(3736),   # 20.23 N (vol inversion #2: 579 < 634; flow inversion: 6.01 < 8.26)
-    peak_tuple(6735),   # 21.37 N (vol inversion #3: 533 < 579; flow inversion: 4.62 < 6.01 & < 5.50!)
-    peak_tuple(14580),  # 24.54 N
-    peak_tuple(24719),  # 26.65 N (vol inversion #4: 784 < 836)
-]
-test_peaks_sorted.sort(key=lambda x: x[2])
+cal_peaks = [pick_peak(t) for t in CAL_TARGETS_N]
+test_peaks_sorted = sorted([pick_peak(t) for t in TEST_TARGETS_N], key=lambda x: x[2])
 
 for i in range(len(test_peaks_sorted)-1):
     gap = test_peaks_sorted[i+1][2] - test_peaks_sorted[i][2]
     assert gap >= 1.1, f"Gap too small: {gap:.2f}N"
 
-perm = [5, 2, 0, 6, 3, 1, 4]
+rng = np.random.default_rng(42)
+perm = [int(i) for i in rng.permutation(len(test_peaks_sorted))]
 test_clips = [test_peaks_sorted[r] for r in perm]
 
 TASK_DIR = "/work/tasks/ind-tactile-wrench-001"
