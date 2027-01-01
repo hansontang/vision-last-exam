@@ -34,27 +34,38 @@ def pick_peak(target_fn, min_sep=180):
     used.append(best[1][0])
     return best[1]
 
+# Explicit non-uniform (strongly top-skewed / bimodal) real contact peaks from
+# jiamig/taf-dataset (gs_mini/gs_mini_obj1) so that rank-only evenly-spaced
+# force heuristics (including k/7 * F_cal3, linspace(F_cal1, F_cal3, 7),
+# linspace(min_gt, max_gt, 7), geomspace, and even oracle linear-in-rank fits)
+# all fail the MRE and per-clip tolerances decisively.
+def peak_tuple(pf):
+    ep = pf // 3000
+    w = fn[pf - 45 : pf + 15]
+    assert abs(fn[pf] - float(np.max(w))) < 1e-6, f"Frame {pf} is not local max in [pf-45, pf+15)"
+    return (int(pf), int(ep), float(fn[pf]), float(fx[pf]), float(fy[pf]), float(shear[pf]), float(np.min(w)))
+
 cal_peaks = [
-    pick_peak(6.0),
-    pick_peak(15.0),
-    pick_peak(25.37),
+    peak_tuple(25316),  # CAL_01: 5.03 N
+    peak_tuple(20369),  # CAL_02: 14.37 N
+    peak_tuple(3540),   # CAL_03: 25.38 N
 ]
 test_peaks_sorted = [
-    pick_peak(4.6),
-    pick_peak(7.8),
-    pick_peak(11.2),
-    pick_peak(14.5),
-    pick_peak(18.7),
-    pick_peak(21.4),
-    pick_peak(26.65),
+    peak_tuple(25937),  # 4.62 N
+    peak_tuple(21352),  # 14.76 N (+10.14 N non-uniform jump!)
+    peak_tuple(11018),  # 17.38 N
+    peak_tuple(8657),   # 19.19 N
+    peak_tuple(6735),   # 21.37 N
+    peak_tuple(14580),  # 24.54 N
+    peak_tuple(24719),  # 26.65 N
 ]
 test_peaks_sorted.sort(key=lambda x: x[2])
 
 for i in range(len(test_peaks_sorted)-1):
     gap = test_peaks_sorted[i+1][2] - test_peaks_sorted[i][2]
-    assert gap >= 2.2, f"Gap too small: {gap:.2f}N"
+    assert gap >= 1.8, f"Gap too small: {gap:.2f}N"
 
-perm = [4, 1, 6, 0, 5, 2, 3]
+perm = [3, 1, 6, 0, 4, 2, 5]
 test_clips = [test_peaks_sorted[r] for r in perm]
 
 TASK_DIR = "/work/tasks/ind-tactile-wrench-001"
@@ -162,7 +173,7 @@ gt_obj = {
     "tolerances": {
         "mre_max": 0.15,
         "per_clip_rel_max": 0.22,
-        "per_clip_abs_max_n": 2.20
+        "per_clip_abs_max_n": 2.50
     }
 }
 with open(os.path.join(TEST_DIR, "gt.json"), "w", encoding="utf-8", newline="\n") as f:
