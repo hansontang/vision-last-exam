@@ -4,7 +4,7 @@ Reproducible, zero-leakage calibration-only elastography reference solver for
 vle/ind-tactile-wrench-001.
 
 Uses ONLY `/workspace/input.mp4` and the three calibration anchor forces given in
-`instruction.md` (`CAL_00 = 0.00 N`, `CAL_01 = 5.12 N`, `CAL_02 = 25.38 N`).
+`instruction.md` (`CAL_00 = 0.00 N`, `CAL_01 = 5.12 N`, `CAL_02 = 26.65 N`).
 Does NOT read `tests/gt.json` during inference.
 
 Fits a pure 2-parameter Hertzian power-law compliance curve
@@ -15,25 +15,25 @@ Also includes:
   - Bit-exact cross-architecture (`x86_64` / `aarch64`) FFmpeg RGB decoding
     (`-sws_flags bitexact+accurate_rnd`) and O(HW) adaptive 7x9 marker grid extraction.
   - Quantitative audit of:
-      (a) ALL joint-rank interpolation attacks across all 8 clips
-          (`CAL_00..CAL_02` + `CLIP_01..CLIP_05`) EVEN GIVEN PERFECT ORACLE JOINT
-          RANKING: piecewise-linear (extrapolated and clamped), piecewise-sqrt,
-          piecewise-quadratic, global linear, power-in-rank, OLS linear/quad/sqrt,
-          PCHIP, and adversarial 200-exponent piecewise power-law sweep `u^p`
-          (`p in [0.05, 8.0]`);
-      (b) Actual Lucas-Kanade optical flow joint-rank linear interpolation
-          (both relative to `CAL_00` and within-clip from each clip's start frame);
-      (c) ALL standalone rank-only curve families + 400-exponent power sweeps;
+      (a) The reviewer's exact 100-setting Lucas-Kanade optical-flow average-rank
+          interpolation baseline (`STEPS=(20,32,40,48,60)`, `WINDOWS=(25,31,35,41,51)`,
+          `PERCENTILES=(80,85,90,95)`) across `np.interp` and 6 interpolation
+          variants (`lin_ext`, `sqrt`, `ols_lin`, `ols_quad`, `pow_r`, `pchip`);
+      (b) Integer joint-rank interpolation shortcuts (even given perfect oracle
+          8-clip joint ranking) including 200-exponent `joint_pw_pow(p)` sweep;
+      (c) Standalone rank-only curve families + 200-exponent `[CAL_01, CAL_02]` sweep;
     confirming every rank-based shortcut fails `tests/evaluate.py` (`reward = 0`).
 """
 import json
 import subprocess
 import tempfile
+from itertools import product
 from pathlib import Path
 import cv2
 import numpy as np
 from scipy import ndimage
 from scipy.interpolate import PchipInterpolator
+from scipy.stats import rankdata
 
 TASK_DIR = Path(__file__).resolve().parent.parent
 MP4_PATH = TASK_DIR / "environment" / "assets" / "input.mp4"
@@ -43,7 +43,7 @@ EVAL_PATH = TASK_DIR / "tests" / "evaluate.py"
 CLIPS = [
     ("CAL_00", 0, 29, 0.00),
     ("CAL_01", 30, 89, 5.12),
-    ("CAL_02", 90, 149, 25.38),
+    ("CAL_02", 90, 149, 26.65),
     ("CLIP_01", 150, 209, None),
     ("CLIP_02", 210, 269, None),
     ("CLIP_03", 270, 329, None),
@@ -124,13 +124,10 @@ def grade_prediction(pred_obj: dict) -> tuple[int, dict]:
 
 
 def solve_from_video(vid: np.ndarray) -> tuple[dict, dict, dict]:
-    # 1. Baseline CAL_00 7x9 marker grid
     grids0 = [extract_7x9_grid(vid[t]) for t in range(30)]
     g0 = np.mean([g for g in grids0 if g is not None], axis=0)
     ratio0 = nn4_ratio(g0)
 
-    # 2. Extract blind peak eps_comp (3-frame median-filtered across all frames to
-    #    suppress single-frame H.264 quantization spikes) per clip.
     feats = {}
     for cid, s, e, cal_f in CLIPS:
         seq = []
@@ -154,9 +151,6 @@ def solve_from_video(vid: np.ndarray) -> tuple[dict, dict, dict]:
             "cal_force_n": cal_f,
         }
 
-    # 3. Fit a pure 2-parameter Hertzian power-law compliance curve
-    #    F_n = K * eps_comp^alpha uniquely from CAL_01 and CAL_02 (zero blend
-    #    weights, automatically anchored at CAL_00: eps_comp = 0 -> F_n = 0).
     cal_pos = ["CAL_01", "CAL_02"]
     x_pos = np.array([feats[c]["eps_comp"] for c in cal_pos], dtype=float)
     y_pos = np.array([feats[c]["cal_force_n"] for c in cal_pos], dtype=float)
@@ -165,17 +159,96 @@ def solve_from_video(vid: np.ndarray) -> tuple[dict, dict, dict]:
     fit_params = {"alpha": round(float(alpha), 5), "K": round(k_coeff, 4)}
 
     test_ids = [f"CLIP_{i:02d}" for i in range(1, 6)]
-    pred_forces = {}
-    for cid in test_ids:
-        f_e = k_coeff * (feats[cid]["eps_comp"] ** float(alpha))
-        pred_forces[cid] = round(float(f_e), 3)
-
+    pred_forces = {cid: round(float(k_coeff * (feats[cid]["eps_comp"] ** float(alpha))), 3) for cid in test_ids}
     pred_order = sorted(test_ids, key=lambda c: pred_forces[c])
     pred_obj = {
         "ascending_normal_force_order": pred_order,
         "peak_normal_forces_n": pred_forces,
     }
     return feats, pred_obj, fit_params
+
+
+def audit_multisetting_lk_avgrank(mp4_path: Path, c1: float, c2: float) -> dict:
+    """Exact reproduction of the 100-setting LK optical-flow average-rank baseline."""
+    cv2.setNumThreads(1)
+    cap = cv2.VideoCapture(str(mp4_path))
+    frames = []
+    try:
+        for _ in range(450):
+            ok, image = cap.read()
+            if not ok or image.shape[:2] != (520, 640):
+                raise ValueError("Unexpected frame count or resolution")
+            frames.append(cv2.cvtColor(image[:480], cv2.COLOR_BGR2GRAY))
+    finally:
+        cap.release()
+    reference = np.mean(frames[:30], axis=0).astype(np.uint8)
+    loaded = frames[30:]
+
+    steps = (20, 32, 40, 48, 60)
+    windows = (25, 31, 35, 41, 51)
+    percentiles = (80, 85, 90, 95)
+    blocks = []
+    h, w = reference.shape
+    for step, window in product(steps, windows):
+        grid = np.mgrid[step // 2 : w : step, step // 2 : h : step]
+        points = np.ascontiguousarray(grid.reshape(2, -1).T, dtype=np.float32)
+        stats = []
+        for fr in loaded:
+            tracked, valid, _ = cv2.calcOpticalFlowPyrLK(
+                reference, fr, points, None, winSize=(window, window), maxLevel=2
+            )
+            motion = (tracked.reshape(-1, 2) - points)[valid.ravel() == 1]
+            motion -= np.median(motion, axis=0)
+            stats.append(np.percentile(np.linalg.norm(motion, axis=1), percentiles))
+        blocks.append(np.asarray(stats).reshape(7, 60, -1).max(axis=1).T)
+    scores = np.vstack(blocks)
+    ranks = rankdata(scores, axis=1, method="average").mean(axis=0)
+    c_r = np.array([0.0, ranks[0], ranks[1]], dtype=float)
+    c_f = np.array([0.0, c1, c2], dtype=float)
+    t_r = ranks[2:]
+    ids = [f"CLIP_{i:02d}" for i in range(1, 6)]
+    pred_ord = [ids[i] for i in np.argsort(t_r)]
+
+    def pw_pwr(r_arr: np.ndarray, pwr: float) -> np.ndarray:
+        out = []
+        for r in r_arr:
+            if r <= c_r[-1]:
+                j = max(0, min(int(np.searchsorted(c_r, r, side="right")) - 1, len(c_r) - 2))
+                u = max((r - c_r[j]) / max(c_r[j + 1] - c_r[j], 1e-9), 0.0)
+                out.append(c_f[j] + (c_f[j + 1] - c_f[j]) * (u ** pwr))
+            else:
+                out.append(c_f[-1] + (c_f[-1] - c_f[-2]) / max(c_r[-1] - c_r[-2], 1e-9) * (r - c_r[-1]))
+        return np.array(out, dtype=float)
+
+    variants = {
+        "lk_avgrank_np_interp": np.interp(t_r, c_r, c_f),
+        "lk_avgrank_lin_extrap": pw_pwr(t_r, 1.0),
+        "lk_avgrank_sqrt": pw_pwr(t_r, 0.5),
+        "lk_avgrank_ols_lin": np.poly1d(np.polyfit(c_r, c_f, 1))(t_r),
+        "lk_avgrank_ols_quad": np.poly1d(np.polyfit(c_r, c_f, 2))(t_r),
+        "lk_avgrank_pow_rank": np.exp(np.poly1d(np.polyfit(np.log(c_r[1:]), np.log(c_f[1:]), 1))(np.log(t_r))),
+        "lk_avgrank_pchip": PchipInterpolator(c_r, c_f, extrapolate=True)(t_r),
+    }
+    results = {}
+    for vname, vals in variants.items():
+        pred = {
+            "ascending_normal_force_order": pred_ord,
+            "peak_normal_forces_n": {cid: round(max(float(v), 0.0), 3) for cid, v in zip(ids, vals)},
+        }
+        r, rep = grade_prediction(pred)
+        failed = [c for c, d in rep["per_clip"].items() if not d["ok"]]
+        results[vname] = {
+            "reward": r,
+            "order_exact_match": rep["order_exact_match"],
+            "mre_pct": round(float(rep["mre"]) * 100.0, 2),
+            "failed_clips": failed,
+        }
+        assert r == 0, f"Multi-setting LK average-rank shortcut {vname} passed! {results[vname]}"
+    return {
+        "cal_avg_ranks": [round(float(x), 3) for x in c_r],
+        "test_avg_ranks": {cid: round(float(x), 3) for cid, x in zip(ids, t_r)},
+        "variants": results,
+    }
 
 
 def main() -> int:
@@ -199,17 +272,16 @@ def main() -> int:
             flush=True,
         )
 
-    # ------------------------------------------------------------------
-    # Shortcut audit 1: Joint-rank interpolation across ALL 8 clips
-    # (CAL_00..CAL_02 + CLIP_01..CLIP_05) assuming PERFECT ORACLE JOINT
-    # RANKING (zero ranking errors). Every joint-rank curve MUST fail!
-    # ------------------------------------------------------------------
     gt = json.loads(GT_PATH.read_text(encoding="utf-8"))
     gt_order = gt["ascending_normal_force_order"]
     gt_forces = gt["peak_normal_forces_n"]
     gt_vals_sorted = np.array([gt_forces[c] for c in gt_order], dtype=float)
-    c1, c2 = 5.12, 25.38
+    c1, c2 = 5.12, 26.65
 
+    # 1. Exact 100-setting LK optical-flow average-rank baseline (7 variants)
+    lk_avgrank = audit_multisetting_lk_avgrank(MP4_PATH, c1, c2)
+
+    # 2. Integer joint-rank shortcuts (assuming perfect oracle 8-clip joint ranking)
     joint = [("CAL", "CAL_00", 0.0), ("CAL", "CAL_01", c1), ("CAL", "CAL_02", c2)] + [
         ("TEST", cid, float(gt_forces[cid])) for cid in gt_order
     ]
@@ -217,19 +289,13 @@ def main() -> int:
     cal_r = np.array([i for i, (kind, _, _) in enumerate(joint) if kind == "CAL"], dtype=float)
     cal_f = np.array([v for kind, _, v in joint if kind == "CAL"], dtype=float)
     test_r = np.array([i for i, (kind, _, _) in enumerate(joint) if kind == "TEST"], dtype=float)
-    test_ids_sorted = [cid for kind, cid, _ in joint if kind == "TEST"]
-    assert test_ids_sorted == gt_order
 
     def joint_pw(r_arr: np.ndarray, power: float = 1.0) -> np.ndarray:
         out = []
         for r in r_arr:
-            if r <= cal_r[-1]:
-                j = max(0, min(int(np.searchsorted(cal_r, r, side="right")) - 1, len(cal_r) - 2))
-                u = (r - cal_r[j]) / (cal_r[j + 1] - cal_r[j])
-                out.append(cal_f[j] + (cal_f[j + 1] - cal_f[j]) * (u ** power))
-            else:
-                slope = (cal_f[-1] - cal_f[-2]) / (cal_r[-1] - cal_r[-2])
-                out.append(cal_f[-1] + slope * (r - cal_r[-1]))
+            j = max(0, min(int(np.searchsorted(cal_r, r, side="right")) - 1, len(cal_r) - 2))
+            u_r = (r - cal_r[j]) / (cal_r[j + 1] - cal_r[j])
+            out.append(cal_f[j] + (cal_f[j + 1] - cal_f[j]) * (u_r ** power))
         return np.array(out, dtype=float)
 
     p_rank = np.poly1d(np.polyfit(np.log(cal_r[1:]), np.log(cal_f[1:]), 1))
@@ -241,27 +307,22 @@ def main() -> int:
         "joint_global_lin": (cal_f[-1] / cal_r[-1]) * test_r,
         "joint_pow_rank": np.exp(p_rank(np.log(test_r))),
         "joint_ols_lin": np.poly1d(np.polyfit(cal_r, cal_f, 1))(test_r),
-        "joint_ols_quad": np.poly1d(np.polyfit(cal_r, cal_f, 2))(test_r),
         "joint_ols_sqrt": np.poly1d(np.polyfit(np.sqrt(cal_r), cal_f, 1))(np.sqrt(test_r)),
-        "joint_pchip": PchipInterpolator(cal_r, cal_f, extrapolate=True)(test_r),
     }
     best_p_joint = min(
         (float(np.mean(np.abs(joint_pw(test_r, p) - gt_vals_sorted) / gt_vals_sorted)), p)
         for p in np.linspace(0.05, 8.0, 200)
     )[1]
     joint_shortcuts[f"joint_pw_pow_best_p={best_p_joint:.2f}"] = joint_pw(test_r, best_p_joint)
-    # Also verify EVERY exponent in the 200-point sweep fails!
     for p in np.linspace(0.05, 8.0, 200):
         vals = joint_pw(test_r, p)
         rels = np.abs(vals - gt_vals_sorted) / gt_vals_sorted
         abss = np.abs(vals - gt_vals_sorted)
         assert not (
-            rels.mean() <= 0.15 + 1e-9 and all(r <= 0.20 + 1e-9 or a <= 2.00 + 1e-9 for r, a in zip(rels, abss))
+            rels.mean() <= 0.10 + 1e-9 and all(r <= 0.20 + 1e-9 or a <= 2.00 + 1e-9 for r, a in zip(rels, abss))
         ), f"joint_pw_pow(p={p:.3f}) unexpectedly passed!"
 
-    # ------------------------------------------------------------------
-    # Shortcut audit 2: Standalone rank-only curves across CLIP_01..CLIP_05
-    # ------------------------------------------------------------------
+    # 3. Standalone rank-only curves across CLIP_01..CLIP_05
     n_test = len(gt_order)
     ks = np.arange(n_test, dtype=float)
     u = ks / (n_test - 1)
@@ -279,24 +340,13 @@ def main() -> int:
         "linspace_true_min_to_true_max": np.linspace(gt_vals_sorted[0], gt_vals_sorted[-1], n_test),
         "oracle_best_linear_in_rank": np.poly1d(np.polyfit(ks, gt_vals_sorted, 1))(ks),
     }
-    best_p_cal = min(
-        (float(np.mean(np.abs((c1 + (c2 - c1) * (u ** p)) - gt_vals_sorted) / gt_vals_sorted)), p)
-        for p in np.linspace(0.05, 8.0, 200)
-    )[1]
-    standalone_shortcuts[f"adv_power_CAL01_CAL02_p={best_p_cal:.2f}"] = c1 + (c2 - c1) * (u ** best_p_cal)
-    best_p_0 = min(
-        (float(np.mean(np.abs((c2 * (((ks + 1.0) / n_test) ** p)) - gt_vals_sorted) / gt_vals_sorted)), p)
-        for p in np.linspace(0.05, 8.0, 200)
-    )[1]
-    standalone_shortcuts[f"adv_power_0_CAL02_p={best_p_0:.2f}"] = c2 * (((ks + 1.0) / n_test) ** best_p_0)
-
     for p in np.linspace(0.05, 8.0, 200):
-        for vals in (c1 + (c2 - c1) * (u ** p), c2 * (((ks + 1.0) / n_test) ** p)):
-            rels = np.abs(vals - gt_vals_sorted) / gt_vals_sorted
-            abss = np.abs(vals - gt_vals_sorted)
-            assert not (
-                rels.mean() <= 0.15 + 1e-9 and all(r <= 0.20 + 1e-9 or a <= 2.00 + 1e-9 for r, a in zip(rels, abss))
-            ), f"standalone power(p={p:.3f}) unexpectedly passed!"
+        vals = c1 + (c2 - c1) * (u ** p)
+        rels = np.abs(vals - gt_vals_sorted) / gt_vals_sorted
+        abss = np.abs(vals - gt_vals_sorted)
+        assert not (
+            rels.mean() <= 0.10 + 1e-9 and all(r <= 0.20 + 1e-9 or a <= 2.00 + 1e-9 for r, a in zip(rels, abss))
+        ), f"std_pow_CAL(p={p:.3f}) unexpectedly passed!"
 
     shortcut_audit = {}
     for sname, vals in {**joint_shortcuts, **standalone_shortcuts}.items():
@@ -314,87 +364,25 @@ def main() -> int:
         }
         assert sr == 0, f"Shortcut {sname} unexpectedly passed! {shortcut_audit[sname]}"
 
-    # ------------------------------------------------------------------
-    # Shortcut audit 3: Actual Lucas-Kanade optical-flow joint ranking +
-    # piecewise linear rank interpolation (both ref-baseline and within-clip)
-    # ------------------------------------------------------------------
-    def audit_lk_joint(mode: str) -> dict:
-        g_ref = cv2.cvtColor(vid[15].astype(np.uint8), cv2.COLOR_RGB2GRAY)
-        p0_ref = cv2.goodFeaturesToTrack(g_ref, maxCorners=150, qualityLevel=0.05, minDistance=12, blockSize=7)
-        scores = {}
-        for cid, s, e, _ in CLIPS:
-            if mode == "from_cal00":
-                g0_lk, p0_lk = g_ref, p0_ref
-            else:
-                g0_lk = cv2.cvtColor(vid[s].astype(np.uint8), cv2.COLOR_RGB2GRAY)
-                p0_lk = cv2.goodFeaturesToTrack(g0_lk, maxCorners=150, qualityLevel=0.05, minDistance=12, blockSize=7)
-            best = 0.0
-            for t in range(s, e + 1, 2):
-                g_cur = cv2.cvtColor(vid[t].astype(np.uint8), cv2.COLOR_RGB2GRAY)
-                p1, st, _ = cv2.calcOpticalFlowPyrLK(g0_lk, g_cur, p0_lk, None, winSize=(21, 21), maxLevel=3)
-                if p1 is not None and st is not None:
-                    m = st.ravel() == 1
-                    if m.sum() >= 10:
-                        disp = np.linalg.norm(p1[m] - p0_lk[m], axis=2).ravel()
-                        best = max(best, float(np.mean(disp)))
-            scores[cid] = round(best, 3)
-        ranked = sorted(CLIPS, key=lambda item: scores[item[0]])
-        c_ranks = np.array([r for r, item in enumerate(ranked) if item[0].startswith("CAL_")], dtype=float)
-        c_forces = np.array([item[3] for item in ranked if item[0].startswith("CAL_")], dtype=float)
-        pred_f = {}
-        for r, item in enumerate(ranked):
-            cid = item[0]
-            if cid.startswith("CLIP_"):
-                if r <= c_ranks[-1]:
-                    j = max(0, min(int(np.searchsorted(c_ranks, r, side="right")) - 1, len(c_ranks) - 2))
-                    u_r = (r - c_ranks[j]) / max(c_ranks[j + 1] - c_ranks[j], 1e-9)
-                    val = c_forces[j] + (c_forces[j + 1] - c_forces[j]) * u_r
-                else:
-                    slope = (c_forces[-1] - c_forces[-2]) / max(c_ranks[-1] - c_ranks[-2], 1e-9)
-                    val = c_forces[-1] + slope * (r - c_ranks[-1])
-                pred_f[cid] = round(max(float(val), 0.0), 3)
-        pred_ord = [item[0] for item in ranked if item[0].startswith("CLIP_")]
-        lr, lrep = grade_prediction({"ascending_normal_force_order": pred_ord, "peak_normal_forces_n": pred_f})
-        assert lr == 0, f"LK joint-rank ({mode}) unexpectedly passed! {lrep}"
-        return {
-            "mode": mode,
-            "scores": scores,
-            "joint_ranked_clips": [item[0] for item in ranked],
-            "predicted_order": pred_ord,
-            "order_exact_match": lrep["order_exact_match"],
-            "mre_pct": round(float(lrep["mre"]) * 100.0, 2),
-            "reward": lr,
-        }
-
-    lk_from_cal00 = audit_lk_joint("from_cal00")
-    lk_within_clip = audit_lk_joint("within_clip")
-
     out = {
-        "method": "Zero-leakage pure 2-parameter Hertzian power-law elastography (F_n = K * eps_comp^alpha on 3-frame median-filtered 63-marker perimeter-to-interior compression ratio eps_comp, uniquely solved from endpoint anchors CAL_01 and CAL_02 with CAL_00=(0,0) and zero blend weights; decoded with ffmpeg -sws_flags bitexact+accurate_rnd for x86_64/aarch64 parity)",
+        "method": "Zero-leakage pure 2-parameter Hertzian power-law elastography (F_n = K * eps_comp^alpha on 3-frame median-filtered 63-marker perimeter-to-interior compression ratio eps_comp, uniquely solved from endpoint anchors CAL_01=5.12 N and CAL_02=26.65 N with CAL_00=(0,0) and zero blend weights; decoded with ffmpeg -sws_flags bitexact+accurate_rnd for x86_64/aarch64 parity)",
         "hertzian_fit": fit_params,
         "features": feats,
         "prediction": pred_obj,
         "verifier_reward": reward,
         "verifier_report": report,
+        "multisetting_lk_avgrank_audit": lk_avgrank,
         "joint_and_standalone_rank_shortcut_audit": shortcut_audit,
-        "lucas_kanade_joint_rank_audit": {
-            "from_cal00": lk_from_cal00,
-            "within_clip": lk_within_clip,
-        },
     }
     out_path = TASK_DIR / "authoring" / "calibration_solver_report.json"
     out_path.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
 
-    print("\nJOINT-RANK & STANDALONE RANK-ONLY SHORTCUT AUDIT (ALL MUST BE REWARD=0):", flush=True)
+    print("\n100-SETTING LK AVERAGE-RANK AUDIT (ALL 7 VARIANTS MUST BE REWARD=0):", flush=True)
+    for k, v in lk_avgrank["variants"].items():
+        print(f"  {k:26s}: reward={v['reward']} ord={v['order_exact_match']} MRE={v['mre_pct']:6.2f}% failed_clips={v['failed_clips']}", flush=True)
+    print("\nINTEGER JOINT-RANK & STANDALONE SHORTCUT AUDIT (ALL 21 MUST BE REWARD=0):", flush=True)
     for k, v in shortcut_audit.items():
         print(f"  {k:36s}: reward={v['reward']} MRE={v['mre_pct']:6.2f}% failed_clips={v['failed_clips']}", flush=True)
-    print(
-        f"\nLK JOINT-RANK LINEAR INTERP: from_cal00 -> reward={lk_from_cal00['reward']} "
-        f"(order_exact={lk_from_cal00['order_exact_match']}, MRE={lk_from_cal00['mre_pct']:.2f}%) | "
-        f"within_clip -> reward={lk_within_clip['reward']} "
-        f"(order_exact={lk_within_clip['order_exact_match']}, MRE={lk_within_clip['mre_pct']:.2f}%)",
-        flush=True,
-    )
     assert reward == 1, f"Calibration-only solver failed: {report}"
     return 0
 

@@ -56,12 +56,12 @@ def pick_peak(target_fn, min_sep=180):
     used.append(best[1][0])
     return best[1]
 
-# Pre-specified round endpoint calibration targets (zero interior calibration anchors,
-# so joint-rank interpolation across CAL+TEST cannot bridge the bimodal step) and
-# bimodal unseen test targets (chosen a priori from force values alone, with zero
-# reference-solver involvement):
-CAL_TARGETS_N = [5.0, 25.5]
-TEST_TARGETS_N = [8.5, 20.0, 21.5, 24.5, 26.5]
+# Pre-specified round endpoint calibration targets (spanning the full force range
+# with CAL_02 strictly above every unseen test contact so joint-rank clamping cannot
+# score freebies and physical solvers interpolate without extrapolation) and bimodal
+# unseen test targets (chosen a priori from force values alone, zero solver involvement):
+CAL_TARGETS_N = [5.0, 26.5]
+TEST_TARGETS_N = [8.5, 16.5, 20.0, 21.5, 24.5]
 
 cal_peaks = [pick_peak(t) for t in CAL_TARGETS_N]
 test_peaks_sorted = sorted([pick_peak(t) for t in TEST_TARGETS_N], key=lambda x: x[2])
@@ -177,7 +177,7 @@ gt_obj = {
     "ascending_normal_force_order": asc_order,
     "peak_normal_forces_n": peak_map,
     "tolerances": {
-        "mre_max": 0.15,
+        "mre_max": 0.10,
         "per_clip_rel_max": 0.20,
         "per_clip_abs_max_n": 2.00
     }

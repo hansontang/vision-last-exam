@@ -8,7 +8,7 @@ The upper `640×480` region records the internal camera view of a single **GelSi
 | :---: | :---: | :---: | :--- | :---: |
 | `CAL_00` | `0 – 29` | `1.00` | Unloaded rest baseline | `0.00 N` (no contact) |
 | `CAL_01` | `30 – 89` | `2.00` | Calibration reference 1 | `5.12 N` |
-| `CAL_02` | `90 – 149` | `2.00` | Calibration reference 2 | `25.38 N` |
+| `CAL_02` | `90 – 149` | `2.00` | Calibration reference 2 | `26.65 N` |
 | `CLIP_01` | `150 – 209` | `2.00` | Unseen test contact 1 | *to predict* |
 | `CLIP_02` | `210 – 269` | `2.00` | Unseen test contact 2 | *to predict* |
 | `CLIP_03` | `270 – 329` | `2.00` | Unseen test contact 3 | *to predict* |
@@ -43,7 +43,7 @@ Write your final answer to `/workspace/answer.json` using the exact JSON schema 
 Requirements and Pass Rule:
 - Binary pass/fail (`1` or `0`): reward is `1` if and only if ALL of the following hold simultaneously:
   1. `ascending_normal_force_order` matches the true strictly ascending peak normal-force ranking on all `5/5` positions,
-  2. Mean Relative Error (`MRE`) across all 5 predicted `peak_normal_forces_n` values `<= 15%` (`0.15`), AND
+  2. Mean Relative Error (`MRE`) across all 5 predicted `peak_normal_forces_n` values `<= 10%` (`0.10`), AND
   3. All `5/5` clips satisfy `relative_error <= 20%` (`0.20`) OR `abs_error <= 2.00 N`.
 - Extra, missing, duplicate, or non-finite (`NaN`/`Infinity`) JSON keys or values receive reward `0`.
 - Detailed diagnostics are written to `/logs/verifier/report.json`.
