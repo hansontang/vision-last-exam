@@ -56,11 +56,12 @@ def pick_peak(target_fn, min_sep=180):
     used.append(best[1][0])
     return best[1]
 
-# Pre-specified round calibration targets and bimodal test targets (chosen a priori
-# from force values alone to prevent rank-only curve interpolation, with zero
+# Pre-specified round endpoint calibration targets (zero interior calibration anchors,
+# so joint-rank interpolation across CAL+TEST cannot bridge the bimodal step) and
+# bimodal unseen test targets (chosen a priori from force values alone, with zero
 # reference-solver involvement):
-CAL_TARGETS_N = [12.0, 14.5, 25.5]
-TEST_TARGETS_N = [5.0, 8.5, 18.5, 20.0, 21.5, 24.5, 26.5]
+CAL_TARGETS_N = [5.0, 25.5]
+TEST_TARGETS_N = [8.5, 20.0, 21.5, 24.5, 26.5]
 
 cal_peaks = [pick_peak(t) for t in CAL_TARGETS_N]
 test_peaks_sorted = sorted([pick_peak(t) for t in TEST_TARGETS_N], key=lambda x: x[2])

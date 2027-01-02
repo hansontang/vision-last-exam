@@ -3,23 +3,28 @@
 Reproducible, zero-leakage calibration-only elastography reference solver for
 vle/ind-tactile-wrench-001.
 
-Uses ONLY `/workspace/input.mp4` and the four calibration anchor forces given in
-`instruction.md` (`CAL_00 = 0.00 N`, `CAL_01 = 11.85 N`, `CAL_02 = 14.46 N`,
-`CAL_03 = 25.38 N`). Does NOT read `tests/gt.json` during inference.
+Uses ONLY `/workspace/input.mp4` and the three calibration anchor forces given in
+`instruction.md` (`CAL_00 = 0.00 N`, `CAL_01 = 5.12 N`, `CAL_02 = 25.38 N`).
+Does NOT read `tests/gt.json` during inference.
 
 Fits a pure 2-parameter Hertzian power-law compliance curve
-`F_n = K * eps_comp^alpha` (naturally satisfying `F_n(0) = 0`) strictly to
-`CAL_01..CAL_03` with zero ad-hoc feature blend weights.
+`F_n = K * eps_comp^alpha` (naturally satisfying `F_n(0) = 0`) uniquely from
+`CAL_01` and `CAL_02` with zero ad-hoc feature blend weights.
 
 Also includes:
   - Bit-exact cross-architecture (`x86_64` / `aarch64`) FFmpeg RGB decoding
     (`-sws_flags bitexact+accurate_rnd`) and O(HW) adaptive 7x9 marker grid extraction.
-  - Quantitative audit of 22 rank-only curve shortcuts (including square-root
-    spacing between calibration anchors, linear, quadratic, logarithmic,
-    geometric, piecewise-linear through CAL_01..CAL_03, S-curve smoothsteps,
-    adversarial 200-exponent power-law sweeps u^p for p in [0.05, 8.0], and
-    oracle least-squares fits) plus within-clip optical-flow ranking,
-    confirming every shortcut fails `tests/evaluate.py` (`reward = 0`).
+  - Quantitative audit of:
+      (a) ALL joint-rank interpolation attacks across all 8 clips
+          (`CAL_00..CAL_02` + `CLIP_01..CLIP_05`) EVEN GIVEN PERFECT ORACLE JOINT
+          RANKING: piecewise-linear (extrapolated and clamped), piecewise-sqrt,
+          piecewise-quadratic, global linear, power-in-rank, OLS linear/quad/sqrt,
+          PCHIP, and adversarial 200-exponent piecewise power-law sweep `u^p`
+          (`p in [0.05, 8.0]`);
+      (b) Actual Lucas-Kanade optical flow joint-rank linear interpolation
+          (both relative to `CAL_00` and within-clip from each clip's start frame);
+      (c) ALL standalone rank-only curve families + 400-exponent power sweeps;
+    confirming every rank-based shortcut fails `tests/evaluate.py` (`reward = 0`).
 """
 import json
 import subprocess
@@ -28,6 +33,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from scipy import ndimage
+from scipy.interpolate import PchipInterpolator
 
 TASK_DIR = Path(__file__).resolve().parent.parent
 MP4_PATH = TASK_DIR / "environment" / "assets" / "input.mp4"
@@ -36,16 +42,13 @@ EVAL_PATH = TASK_DIR / "tests" / "evaluate.py"
 
 CLIPS = [
     ("CAL_00", 0, 29, 0.00),
-    ("CAL_01", 30, 89, 11.85),
-    ("CAL_02", 90, 149, 14.46),
-    ("CAL_03", 150, 209, 25.38),
-    ("CLIP_01", 210, 269, None),
-    ("CLIP_02", 270, 329, None),
-    ("CLIP_03", 330, 389, None),
-    ("CLIP_04", 390, 449, None),
-    ("CLIP_05", 450, 509, None),
-    ("CLIP_06", 510, 569, None),
-    ("CLIP_07", 570, 629, None),
+    ("CAL_01", 30, 89, 5.12),
+    ("CAL_02", 90, 149, 25.38),
+    ("CLIP_01", 150, 209, None),
+    ("CLIP_02", 210, 269, None),
+    ("CLIP_03", 270, 329, None),
+    ("CLIP_04", 330, 389, None),
+    ("CLIP_05", 390, 449, None),
 ]
 
 
@@ -67,7 +70,7 @@ def extract_7x9_grid(frame_rgb: np.ndarray) -> np.ndarray | None:
     diff = bg - g
     for thr in (22.0, 20.0, 24.0, 18.0, 26.0):
         mb = (diff > thr).astype(np.uint8)
-        n_lbl, labels, stats, _ = cv2.connectedComponentsWithStats(mb, connectivity=4)
+        _, labels, stats, _ = cv2.connectedComponentsWithStats(mb, connectivity=4)
         areas = stats[1:, cv2.CC_STAT_AREA]
         valid_ids = np.where((areas >= 60) & (areas <= 4000))[0] + 1
         if 63 <= len(valid_ids) <= 68:
@@ -98,18 +101,6 @@ def extract_7x9_grid(frame_rgb: np.ndarray) -> np.ndarray | None:
     return None
 
 
-def inpaint_markers(rgb: np.ndarray) -> np.ndarray:
-    g = rgb.mean(axis=2)
-    bg = cv2.GaussianBlur(g, (0, 0), 18.0)
-    mask = ndimage.binary_dilation((bg - g) > 22.0, iterations=4)
-    _, idx = ndimage.distance_transform_edt(mask, return_indices=True)
-    out = np.empty_like(rgb)
-    for c in range(3):
-        filled = rgb[:, :, c][idx[0], idx[1]]
-        out[:, :, c] = np.where(mask, cv2.GaussianBlur(filled, (0, 0), 3.0), rgb[:, :, c])
-    return out
-
-
 def nn4_ratio(grid: np.ndarray) -> float:
     pts = grid.reshape(-1, 2)
     dist = np.linalg.norm(pts[:, None, :] - pts[None, :, :], axis=2)
@@ -132,68 +123,20 @@ def grade_prediction(pred_obj: dict) -> tuple[int, dict]:
         return int(rew_file.read_text(encoding="utf-8").strip()), json.loads(rep_file.read_text(encoding="utf-8"))
 
 
-def solve_from_video(vid: np.ndarray, noise_seed: int | None = None) -> tuple[dict, dict]:
-    rng = np.random.default_rng(noise_seed) if noise_seed is not None else None
-
-    def get_frame(t: int) -> np.ndarray:
-        fr = vid[t]
-        if rng is None:
-            return fr
-        n = rng.integers(-1, 2, size=fr.shape, dtype=np.int16)
-        return np.clip(fr + n, 0.0, 255.0).astype(np.float32)
-
-    # 1. Baseline CAL_00 marker grid & marker-inpainted image
-    cal0_frames = [get_frame(t) for t in range(30)]
-    ref_inp = inpaint_markers(np.mean(cal0_frames, axis=0))
-    grids0 = [extract_7x9_grid(fr) for fr in cal0_frames]
+def solve_from_video(vid: np.ndarray) -> tuple[dict, dict, dict]:
+    # 1. Baseline CAL_00 7x9 marker grid
+    grids0 = [extract_7x9_grid(vid[t]) for t in range(30)]
     g0 = np.mean([g for g in grids0 if g is not None], axis=0)
     ratio0 = nn4_ratio(g0)
 
-    # 2. Self-calibrate RGB -> (gx, gy) photometric-stereo directions from CAL_03 dome symmetry
-    cal3_inp = inpaint_markers(get_frame(150 + 45))
-    d3 = (
-        (cal3_inp - cal3_inp[:, :140, :].mean(axis=(0, 1), keepdims=True))
-        - (ref_inp - ref_inp[:, :140, :].mean(axis=(0, 1), keepdims=True))
-    )
-    w3 = np.linalg.norm(d3, axis=2)
-    yy, xx = np.mgrid[0:480, 0:640]
-    m_dom = w3 > 25.0
-    cx3 = float((xx[m_dom] * w3[m_dom]).sum() / w3[m_dom].sum())
-    cy3 = float((yy[m_dom] * w3[m_dom]).sum() / w3[m_dom].sum())
-    rx = (xx - cx3) / (np.hypot(xx - cx3, yy - cy3) + 1e-6)
-    ry = (yy - cy3) / (np.hypot(xx - cx3, yy - cy3) + 1e-6)
-    w_x, *_ = np.linalg.lstsq(d3[m_dom], rx[m_dom], rcond=None)
-    w_y, *_ = np.linalg.lstsq(d3[m_dom], ry[m_dom], rcond=None)
-
-    fy = np.fft.fftfreq(480)[:, None] * 2.0 * np.pi
-    fx = np.fft.fftfreq(640)[None, :] * 2.0 * np.pi
-    k2 = fx ** 2 + fy ** 2
-    k2[0, 0] = 1.0
-
-    def winkler_volume(frame_rgb: np.ndarray) -> float:
-        inp = inpaint_markers(frame_rgb)
-        d = (
-            (inp - inp[:, :140, :].mean(axis=(0, 1), keepdims=True))
-            - (ref_inp - ref_inp[:, :140, :].mean(axis=(0, 1), keepdims=True))
-        )
-        gx = d[:, :, 0] * w_x[0] + d[:, :, 1] * w_x[1] + d[:, :, 2] * w_x[2]
-        gy = d[:, :, 0] * w_y[0] + d[:, :, 1] * w_y[1] + d[:, :, 2] * w_y[2]
-        z_hat = (1j * fx * np.fft.fft2(gx) + 1j * fy * np.fft.fft2(gy)) / k2
-        z_hat[0, 0] = 0.0
-        z = np.real(np.fft.ifft2(z_hat))
-        z = z - np.median(z[:, :140])
-        if np.percentile(z, 99) < -np.percentile(z, 1):
-            z = -z
-        return float(np.sum(np.maximum(z, 0.0))) / 1e4
-
-    # 3. Extract blind peak eps_comp (3-frame median-filtered across all frames to
-    #    suppress single-frame H.264 quantization spikes) & peak Winkler volume per clip.
+    # 2. Extract blind peak eps_comp (3-frame median-filtered across all frames to
+    #    suppress single-frame H.264 quantization spikes) per clip.
     feats = {}
     for cid, s, e, cal_f in CLIPS:
         seq = []
         valid_frames = 0
         for t in range(s, e + 1):
-            g = extract_7x9_grid(get_frame(t))
+            g = extract_7x9_grid(vid[t])
             if g is None:
                 seq.append(np.nan)
                 continue
@@ -204,106 +147,159 @@ def solve_from_video(vid: np.ndarray, noise_seed: int | None = None) -> tuple[di
         filled = np.where(finite_mask, arr_seq, np.nanmedian(arr_seq))
         med_seq = ndimage.median_filter(filled, size=3, mode="nearest")
         pk_eps = int(np.argmax(med_seq))
-        best_eps = float(med_seq[pk_eps])
-        # Evaluate Winkler volume at the detected eps peak +/- 3 frames (fast + physically aligned!)
-        best_vol, pk_vol = -1e9, pk_eps
-        for t in range(max(s, s + pk_eps - 3), min(e + 1, s + pk_eps + 4)):
-            v = winkler_volume(get_frame(t))
-            if v > best_vol:
-                best_vol, pk_vol = v, t - s
         feats[cid] = {
-            "eps_comp": round(float(best_eps), 5),
+            "eps_comp": round(float(med_seq[pk_eps]), 5),
             "pk_eps_frame": int(pk_eps),
             "valid_grid_frames": int(valid_frames),
-            "winkler_vol": round(float(best_vol), 3),
-            "pk_vol_frame": int(pk_vol),
             "cal_force_n": cal_f,
         }
 
-    # 4. Fit a pure 2-parameter Hertzian power-law compliance curve
-    #    F_n = K * eps_comp^alpha strictly on CAL_01..CAL_03 (zero blend weights,
-    #    automatically anchored at CAL_00: eps_comp = 0 -> F_n = 0).
-    cal_pos = ["CAL_01", "CAL_02", "CAL_03"]
-    y_pos = np.array([feats[c]["cal_force_n"] for c in cal_pos])
-    p_pow = np.poly1d(np.polyfit(np.log([feats[c]["eps_comp"] for c in cal_pos]), np.log(y_pos), 1))
+    # 3. Fit a pure 2-parameter Hertzian power-law compliance curve
+    #    F_n = K * eps_comp^alpha uniquely from CAL_01 and CAL_02 (zero blend
+    #    weights, automatically anchored at CAL_00: eps_comp = 0 -> F_n = 0).
+    cal_pos = ["CAL_01", "CAL_02"]
+    x_pos = np.array([feats[c]["eps_comp"] for c in cal_pos], dtype=float)
+    y_pos = np.array([feats[c]["cal_force_n"] for c in cal_pos], dtype=float)
+    alpha, log_k = np.polyfit(np.log(x_pos), np.log(y_pos), 1)
+    k_coeff = float(np.exp(log_k))
+    fit_params = {"alpha": round(float(alpha), 5), "K": round(k_coeff, 4)}
 
-    test_ids = [f"CLIP_{i:02d}" for i in range(1, 8)]
+    test_ids = [f"CLIP_{i:02d}" for i in range(1, 6)]
     pred_forces = {}
     for cid in test_ids:
-        f_e = float(np.exp(p_pow(np.log(feats[cid]["eps_comp"]))))
-        pred_forces[cid] = round(f_e, 3)
+        f_e = k_coeff * (feats[cid]["eps_comp"] ** float(alpha))
+        pred_forces[cid] = round(float(f_e), 3)
 
     pred_order = sorted(test_ids, key=lambda c: pred_forces[c])
     pred_obj = {
         "ascending_normal_force_order": pred_order,
         "peak_normal_forces_n": pred_forces,
     }
-    return feats, pred_obj
+    return feats, pred_obj, fit_params
 
 
 def main() -> int:
     vid = load_video_rgb(MP4_PATH)
-    feats, pred_obj = solve_from_video(vid)
+    feats, pred_obj, fit_params = solve_from_video(vid)
     reward, report = grade_prediction(pred_obj)
 
-    print(f"CALIBRATION-ONLY SOLVER REWARD: {reward} | order_exact={report['order_exact_match']} | MRE={report['mre']*100:.2f}% | all_clips_ok={report['all_clips_within_tol']}", flush=True)
+    print(
+        f"CALIBRATION-ONLY SOLVER REWARD: {reward} | order_exact={report['order_exact_match']} "
+        f"| MRE={report['mre']*100:.2f}% | all_clips_ok={report['all_clips_within_tol']} "
+        f"| Hertzian alpha={fit_params['alpha']} K={fit_params['K']}",
+        flush=True,
+    )
     for cid in report["expected_order"]:
         d = report["per_clip"][cid]
         f = feats[cid]
-        print(f"  {cid}: eps={f['eps_comp']:.5f} vol={f['winkler_vol']:6.1f} valid={f['valid_grid_frames']}/60 | pred={d['pred_n']:6.2f} N vs gt={d['gt_n']:6.2f} N (abs={d['abs_err_n']:4.2f} N, rel={d['rel_err']*100:5.2f}%, ok={d['ok']})", flush=True)
+        print(
+            f"  {cid}: eps={f['eps_comp']:.5f} valid={f['valid_grid_frames']}/60 "
+            f"| pred={d['pred_n']:6.2f} N vs gt={d['gt_n']:6.2f} N "
+            f"(abs={d['abs_err_n']:4.2f} N, rel={d['rel_err']*100:5.2f}%, ok={d['ok']})",
+            flush=True,
+        )
 
-    # Shortcut audit: prove ALL 22 rank-only curves (incl. sqrt between anchors,
-    # adversarial power-law sweeps, S-curves, and oracle fits) AND optical-flow
-    # ranking FAIL `tests/evaluate.py` (reward = 0).
+    # ------------------------------------------------------------------
+    # Shortcut audit 1: Joint-rank interpolation across ALL 8 clips
+    # (CAL_00..CAL_02 + CLIP_01..CLIP_05) assuming PERFECT ORACLE JOINT
+    # RANKING (zero ranking errors). Every joint-rank curve MUST fail!
+    # ------------------------------------------------------------------
     gt = json.loads(GT_PATH.read_text(encoding="utf-8"))
     gt_order = gt["ascending_normal_force_order"]
-    gt_vals_sorted = np.array([gt["peak_normal_forces_n"][c] for c in gt_order], dtype=float)
-    ks = np.arange(7, dtype=float)
-    u = ks / 6.0
-    c1, c2, c3 = 11.85, 14.46, 25.38
+    gt_forces = gt["peak_normal_forces_n"]
+    gt_vals_sorted = np.array([gt_forces[c] for c in gt_order], dtype=float)
+    c1, c2 = 5.12, 25.38
 
-    shortcuts = {
-        "evenly_spaced_k_over_7_times_CAL03": c3 * (ks + 1.0) / 7.0,
-        "linspace_CAL01_to_CAL03": c1 + (c3 - c1) * u,
-        "sqrt_CAL01_to_CAL03": c1 + (c3 - c1) * np.sqrt(u),
-        "sqrt_0_to_CAL03": c3 * np.sqrt((ks + 1.0) / 7.0),
-        "cbrt_CAL01_to_CAL03": c1 + (c3 - c1) * (u ** (1.0 / 3.0)),
-        "log_CAL01_to_CAL03": c1 + (c3 - c1) * np.log1p(ks) / np.log(7.0),
-        "quad_CAL01_to_CAL03": c1 + (c3 - c1) * (u ** 2),
-        "geomspace_CAL01_to_CAL03": np.geomspace(c1, c3, 7),
-        "piecewise_linear_CAL01_CAL02_CAL03": np.interp(ks, [0.0, 3.0, 6.0], [c1, c2, c3]),
-        "smoothstep_CAL01_to_CAL03": c1 + (c3 - c1) * (3.0 * u ** 2 - 2.0 * u ** 3),
-        "cosine_CAL01_to_CAL03": c1 + (c3 - c1) * 0.5 * (1.0 - np.cos(np.pi * u)),
-        "linspace_true_min_to_true_max": np.linspace(gt_vals_sorted[0], gt_vals_sorted[-1], 7),
-        "sqrt_true_min_to_true_max": gt_vals_sorted[0] + (gt_vals_sorted[-1] - gt_vals_sorted[0]) * np.sqrt(u),
-        "quad_true_min_to_true_max": gt_vals_sorted[0] + (gt_vals_sorted[-1] - gt_vals_sorted[0]) * (u ** 2),
-        "geomspace_true_min_to_true_max": np.geomspace(gt_vals_sorted[0], gt_vals_sorted[-1], 7),
-        "oracle_best_linear_in_rank": np.poly1d(np.polyfit(ks, gt_vals_sorted, 1))(ks),
-        "oracle_best_sqrt_in_rank": np.poly1d(np.polyfit(np.sqrt(ks), gt_vals_sorted, 1))(np.sqrt(ks)),
-        "oracle_best_log_in_rank": np.poly1d(np.polyfit(np.log1p(ks), gt_vals_sorted, 1))(np.log1p(ks)),
-        "oracle_best_exp_in_rank": np.exp(np.poly1d(np.polyfit(ks, np.log(gt_vals_sorted), 1))(ks)),
+    joint = [("CAL", "CAL_00", 0.0), ("CAL", "CAL_01", c1), ("CAL", "CAL_02", c2)] + [
+        ("TEST", cid, float(gt_forces[cid])) for cid in gt_order
+    ]
+    joint.sort(key=lambda x: x[2])
+    cal_r = np.array([i for i, (kind, _, _) in enumerate(joint) if kind == "CAL"], dtype=float)
+    cal_f = np.array([v for kind, _, v in joint if kind == "CAL"], dtype=float)
+    test_r = np.array([i for i, (kind, _, _) in enumerate(joint) if kind == "TEST"], dtype=float)
+    test_ids_sorted = [cid for kind, cid, _ in joint if kind == "TEST"]
+    assert test_ids_sorted == gt_order
+
+    def joint_pw(r_arr: np.ndarray, power: float = 1.0) -> np.ndarray:
+        out = []
+        for r in r_arr:
+            if r <= cal_r[-1]:
+                j = max(0, min(int(np.searchsorted(cal_r, r, side="right")) - 1, len(cal_r) - 2))
+                u = (r - cal_r[j]) / (cal_r[j + 1] - cal_r[j])
+                out.append(cal_f[j] + (cal_f[j + 1] - cal_f[j]) * (u ** power))
+            else:
+                slope = (cal_f[-1] - cal_f[-2]) / (cal_r[-1] - cal_r[-2])
+                out.append(cal_f[-1] + slope * (r - cal_r[-1]))
+        return np.array(out, dtype=float)
+
+    p_rank = np.poly1d(np.polyfit(np.log(cal_r[1:]), np.log(cal_f[1:]), 1))
+    joint_shortcuts = {
+        "joint_pw_linear": joint_pw(test_r, 1.0),
+        "joint_pw_clamp": np.interp(test_r, cal_r, cal_f),
+        "joint_pw_sqrt": joint_pw(test_r, 0.5),
+        "joint_pw_quad": joint_pw(test_r, 2.0),
+        "joint_global_lin": (cal_f[-1] / cal_r[-1]) * test_r,
+        "joint_pow_rank": np.exp(p_rank(np.log(test_r))),
+        "joint_ols_lin": np.poly1d(np.polyfit(cal_r, cal_f, 1))(test_r),
+        "joint_ols_quad": np.poly1d(np.polyfit(cal_r, cal_f, 2))(test_r),
+        "joint_ols_sqrt": np.poly1d(np.polyfit(np.sqrt(cal_r), cal_f, 1))(np.sqrt(test_r)),
+        "joint_pchip": PchipInterpolator(cal_r, cal_f, extrapolate=True)(test_r),
     }
-    # Adversarial power sweeps over p in [0.05, 8.0] (200 exponents)
+    best_p_joint = min(
+        (float(np.mean(np.abs(joint_pw(test_r, p) - gt_vals_sorted) / gt_vals_sorted)), p)
+        for p in np.linspace(0.05, 8.0, 200)
+    )[1]
+    joint_shortcuts[f"joint_pw_pow_best_p={best_p_joint:.2f}"] = joint_pw(test_r, best_p_joint)
+    # Also verify EVERY exponent in the 200-point sweep fails!
+    for p in np.linspace(0.05, 8.0, 200):
+        vals = joint_pw(test_r, p)
+        rels = np.abs(vals - gt_vals_sorted) / gt_vals_sorted
+        abss = np.abs(vals - gt_vals_sorted)
+        assert not (
+            rels.mean() <= 0.15 + 1e-9 and all(r <= 0.20 + 1e-9 or a <= 2.00 + 1e-9 for r, a in zip(rels, abss))
+        ), f"joint_pw_pow(p={p:.3f}) unexpectedly passed!"
+
+    # ------------------------------------------------------------------
+    # Shortcut audit 2: Standalone rank-only curves across CLIP_01..CLIP_05
+    # ------------------------------------------------------------------
+    n_test = len(gt_order)
+    ks = np.arange(n_test, dtype=float)
+    u = ks / (n_test - 1)
+    standalone_shortcuts = {
+        "evenly_spaced_k_over_5_times_CAL02": c2 * (ks + 1.0) / n_test,
+        "linspace_CAL01_to_CAL02": c1 + (c2 - c1) * u,
+        "sqrt_CAL01_to_CAL02": c1 + (c2 - c1) * np.sqrt(u),
+        "sqrt_0_to_CAL02": c2 * np.sqrt((ks + 1.0) / n_test),
+        "cbrt_CAL01_to_CAL02": c1 + (c2 - c1) * (u ** (1.0 / 3.0)),
+        "log_CAL01_to_CAL02": c1 + (c2 - c1) * np.log1p(ks) / np.log(n_test),
+        "quad_CAL01_to_CAL02": c1 + (c2 - c1) * (u ** 2),
+        "geomspace_CAL01_to_CAL02": np.geomspace(c1, c2, n_test),
+        "smoothstep_CAL01_to_CAL02": c1 + (c2 - c1) * (3.0 * u ** 2 - 2.0 * u ** 3),
+        "cosine_CAL01_to_CAL02": c1 + (c2 - c1) * 0.5 * (1.0 - np.cos(np.pi * u)),
+        "linspace_true_min_to_true_max": np.linspace(gt_vals_sorted[0], gt_vals_sorted[-1], n_test),
+        "oracle_best_linear_in_rank": np.poly1d(np.polyfit(ks, gt_vals_sorted, 1))(ks),
+    }
     best_p_cal = min(
-        (float(np.mean(np.abs((c1 + (c3 - c1) * (u ** p)) - gt_vals_sorted) / gt_vals_sorted)), p)
+        (float(np.mean(np.abs((c1 + (c2 - c1) * (u ** p)) - gt_vals_sorted) / gt_vals_sorted)), p)
         for p in np.linspace(0.05, 8.0, 200)
     )[1]
-    shortcuts[f"adv_power_CAL01_CAL03_p={best_p_cal:.2f}"] = c1 + (c3 - c1) * (u ** best_p_cal)
+    standalone_shortcuts[f"adv_power_CAL01_CAL02_p={best_p_cal:.2f}"] = c1 + (c2 - c1) * (u ** best_p_cal)
     best_p_0 = min(
-        (float(np.mean(np.abs((c3 * (((ks + 1.0) / 7.0) ** p)) - gt_vals_sorted) / gt_vals_sorted)), p)
+        (float(np.mean(np.abs((c2 * (((ks + 1.0) / n_test) ** p)) - gt_vals_sorted) / gt_vals_sorted)), p)
         for p in np.linspace(0.05, 8.0, 200)
     )[1]
-    shortcuts[f"adv_power_0_CAL03_p={best_p_0:.2f}"] = c3 * (((ks + 1.0) / 7.0) ** best_p_0)
-    best_p_orc = min(
-        (float(np.mean(np.abs(np.maximum(np.poly1d(np.polyfit(u ** p, gt_vals_sorted, 1))(u ** p), 0.1) - gt_vals_sorted) / gt_vals_sorted)), p)
-        for p in np.linspace(0.1, 6.0, 80)
-    )[1]
-    shortcuts[f"oracle_3param_power_p={best_p_orc:.2f}"] = np.maximum(
-        np.poly1d(np.polyfit(u ** best_p_orc, gt_vals_sorted, 1))(u ** best_p_orc), 0.1
-    )
+    standalone_shortcuts[f"adv_power_0_CAL02_p={best_p_0:.2f}"] = c2 * (((ks + 1.0) / n_test) ** best_p_0)
+
+    for p in np.linspace(0.05, 8.0, 200):
+        for vals in (c1 + (c2 - c1) * (u ** p), c2 * (((ks + 1.0) / n_test) ** p)):
+            rels = np.abs(vals - gt_vals_sorted) / gt_vals_sorted
+            abss = np.abs(vals - gt_vals_sorted)
+            assert not (
+                rels.mean() <= 0.15 + 1e-9 and all(r <= 0.20 + 1e-9 or a <= 2.00 + 1e-9 for r, a in zip(rels, abss))
+            ), f"standalone power(p={p:.3f}) unexpectedly passed!"
 
     shortcut_audit = {}
-    for sname, vals in shortcuts.items():
+    for sname, vals in {**joint_shortcuts, **standalone_shortcuts}.items():
         spred = {
             "ascending_normal_force_order": list(gt_order),
             "peak_normal_forces_n": {cid: round(float(v), 3) for cid, v in zip(gt_order, vals)},
@@ -318,42 +314,87 @@ def main() -> int:
         }
         assert sr == 0, f"Shortcut {sname} unexpectedly passed! {shortcut_audit[sname]}"
 
-    # Also verify within-clip Farneback optical-flow ranking fails 7/7 ordering
-    optflow_scores = {}
-    for cid, s, e, _ in CLIPS:
-        if not cid.startswith("CLIP_"):
-            continue
-        g_start = cv2.cvtColor(vid[s].astype(np.uint8), cv2.COLOR_RGB2GRAY)
-        max_fm = 0.0
-        for t in range(s + 3, e + 1, 3):
-            g_cur = cv2.cvtColor(vid[t].astype(np.uint8), cv2.COLOR_RGB2GRAY)
-            fl = cv2.calcOpticalFlowFarneback(g_start, g_cur, None, 0.5, 3, 15, 3, 5, 1.2, 0)
-            max_fm = max(max_fm, float(np.hypot(fl[:, :, 0], fl[:, :, 1]).mean()))
-        optflow_scores[cid] = round(max_fm, 3)
-    optflow_order = sorted(optflow_scores, key=lambda c: optflow_scores[c])
-    assert optflow_order != gt_order, f"Optical-flow ranking unexpectedly matched GT: {optflow_order}"
+    # ------------------------------------------------------------------
+    # Shortcut audit 3: Actual Lucas-Kanade optical-flow joint ranking +
+    # piecewise linear rank interpolation (both ref-baseline and within-clip)
+    # ------------------------------------------------------------------
+    def audit_lk_joint(mode: str) -> dict:
+        g_ref = cv2.cvtColor(vid[15].astype(np.uint8), cv2.COLOR_RGB2GRAY)
+        p0_ref = cv2.goodFeaturesToTrack(g_ref, maxCorners=150, qualityLevel=0.05, minDistance=12, blockSize=7)
+        scores = {}
+        for cid, s, e, _ in CLIPS:
+            if mode == "from_cal00":
+                g0_lk, p0_lk = g_ref, p0_ref
+            else:
+                g0_lk = cv2.cvtColor(vid[s].astype(np.uint8), cv2.COLOR_RGB2GRAY)
+                p0_lk = cv2.goodFeaturesToTrack(g0_lk, maxCorners=150, qualityLevel=0.05, minDistance=12, blockSize=7)
+            best = 0.0
+            for t in range(s, e + 1, 2):
+                g_cur = cv2.cvtColor(vid[t].astype(np.uint8), cv2.COLOR_RGB2GRAY)
+                p1, st, _ = cv2.calcOpticalFlowPyrLK(g0_lk, g_cur, p0_lk, None, winSize=(21, 21), maxLevel=3)
+                if p1 is not None and st is not None:
+                    m = st.ravel() == 1
+                    if m.sum() >= 10:
+                        disp = np.linalg.norm(p1[m] - p0_lk[m], axis=2).ravel()
+                        best = max(best, float(np.mean(disp)))
+            scores[cid] = round(best, 3)
+        ranked = sorted(CLIPS, key=lambda item: scores[item[0]])
+        c_ranks = np.array([r for r, item in enumerate(ranked) if item[0].startswith("CAL_")], dtype=float)
+        c_forces = np.array([item[3] for item in ranked if item[0].startswith("CAL_")], dtype=float)
+        pred_f = {}
+        for r, item in enumerate(ranked):
+            cid = item[0]
+            if cid.startswith("CLIP_"):
+                if r <= c_ranks[-1]:
+                    j = max(0, min(int(np.searchsorted(c_ranks, r, side="right")) - 1, len(c_ranks) - 2))
+                    u_r = (r - c_ranks[j]) / max(c_ranks[j + 1] - c_ranks[j], 1e-9)
+                    val = c_forces[j] + (c_forces[j + 1] - c_forces[j]) * u_r
+                else:
+                    slope = (c_forces[-1] - c_forces[-2]) / max(c_ranks[-1] - c_ranks[-2], 1e-9)
+                    val = c_forces[-1] + slope * (r - c_ranks[-1])
+                pred_f[cid] = round(max(float(val), 0.0), 3)
+        pred_ord = [item[0] for item in ranked if item[0].startswith("CLIP_")]
+        lr, lrep = grade_prediction({"ascending_normal_force_order": pred_ord, "peak_normal_forces_n": pred_f})
+        assert lr == 0, f"LK joint-rank ({mode}) unexpectedly passed! {lrep}"
+        return {
+            "mode": mode,
+            "scores": scores,
+            "joint_ranked_clips": [item[0] for item in ranked],
+            "predicted_order": pred_ord,
+            "order_exact_match": lrep["order_exact_match"],
+            "mre_pct": round(float(lrep["mre"]) * 100.0, 2),
+            "reward": lr,
+        }
+
+    lk_from_cal00 = audit_lk_joint("from_cal00")
+    lk_within_clip = audit_lk_joint("within_clip")
 
     out = {
-        "method": "Zero-leakage pure 2-parameter Hertzian power-law elastography (F_n = K * eps_comp^alpha on 3-frame median-filtered 63-marker perimeter-to-interior compression ratio eps_comp, anchored strictly on CAL_00..CAL_03 with zero blend weights; decoded with ffmpeg -sws_flags bitexact+accurate_rnd for x86_64/aarch64 parity)",
+        "method": "Zero-leakage pure 2-parameter Hertzian power-law elastography (F_n = K * eps_comp^alpha on 3-frame median-filtered 63-marker perimeter-to-interior compression ratio eps_comp, uniquely solved from endpoint anchors CAL_01 and CAL_02 with CAL_00=(0,0) and zero blend weights; decoded with ffmpeg -sws_flags bitexact+accurate_rnd for x86_64/aarch64 parity)",
+        "hertzian_fit": fit_params,
         "features": feats,
         "prediction": pred_obj,
         "verifier_reward": reward,
         "verifier_report": report,
-        "rank_only_shortcut_audit": shortcut_audit,
-        "within_clip_optical_flow_audit": {
-            "mean_flow_scores": optflow_scores,
-            "predicted_order": optflow_order,
-            "expected_order": gt_order,
-            "order_exact_match": optflow_order == gt_order,
+        "joint_and_standalone_rank_shortcut_audit": shortcut_audit,
+        "lucas_kanade_joint_rank_audit": {
+            "from_cal00": lk_from_cal00,
+            "within_clip": lk_within_clip,
         },
     }
     out_path = TASK_DIR / "authoring" / "calibration_solver_report.json"
     out_path.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
 
-    print("RANK-ONLY SHORTCUT AUDIT (ALL 22 MUST BE REWARD=0):", flush=True)
+    print("\nJOINT-RANK & STANDALONE RANK-ONLY SHORTCUT AUDIT (ALL MUST BE REWARD=0):", flush=True)
     for k, v in shortcut_audit.items():
-        print(f"  {k}: reward={v['reward']} MRE={v['mre_pct']:.2f}% failed_clips={v['failed_clips']}", flush=True)
-    print(f"OPTICAL-FLOW RANKING AUDIT: exact_match={optflow_order == gt_order} | optflow_order={optflow_order} vs gt_order={gt_order}", flush=True)
+        print(f"  {k:36s}: reward={v['reward']} MRE={v['mre_pct']:6.2f}% failed_clips={v['failed_clips']}", flush=True)
+    print(
+        f"\nLK JOINT-RANK LINEAR INTERP: from_cal00 -> reward={lk_from_cal00['reward']} "
+        f"(order_exact={lk_from_cal00['order_exact_match']}, MRE={lk_from_cal00['mre_pct']:.2f}%) | "
+        f"within_clip -> reward={lk_within_clip['reward']} "
+        f"(order_exact={lk_within_clip['order_exact_match']}, MRE={lk_within_clip['mre_pct']:.2f}%)",
+        flush=True,
+    )
     assert reward == 1, f"Calibration-only solver failed: {report}"
     return 0
 

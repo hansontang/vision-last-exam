@@ -1,7 +1,7 @@
 {
   "source_dataset": "jiamig/taf-dataset (gs_mini/gs_mini_obj1, MIT License)",
   "video_fps": 30,
-  "total_frames": 630,
+  "total_frames": 450,
   "calibration_clips": [
     {
       "label": "CAL_00",
@@ -30,12 +30,12 @@
         1.0,
         3.0
       ],
-      "source_frame_start": 24369,
-      "source_peak_frame": 24414,
+      "source_frame_start": 26069,
+      "source_peak_frame": 26114,
       "peak_local_frame": 45,
-      "peak_fn_n": 11.848,
-      "peak_fx_n": 0.412,
-      "peak_fy_n": -0.686
+      "peak_fn_n": 5.121,
+      "peak_fx_n": -0.375,
+      "peak_fy_n": -0.709
     },
     {
       "label": "CAL_02",
@@ -46,23 +46,6 @@
       "time_range_sec": [
         3.0,
         5.0
-      ],
-      "source_frame_start": 25468,
-      "source_peak_frame": 25513,
-      "peak_local_frame": 45,
-      "peak_fn_n": 14.459,
-      "peak_fx_n": 0.416,
-      "peak_fy_n": -0.819
-    },
-    {
-      "label": "CAL_03",
-      "global_frame_range": [
-        150,
-        209
-      ],
-      "time_range_sec": [
-        5.0,
-        7.0
       ],
       "source_frame_start": 3495,
       "source_peak_frame": 3540,
@@ -76,46 +59,12 @@
     {
       "label": "CLIP_01",
       "global_frame_range": [
-        210,
-        269
+        150,
+        209
       ],
       "time_range_sec": [
-        7.0,
-        9.0
-      ],
-      "source_frame_start": 3691,
-      "source_peak_frame": 3736,
-      "peak_local_frame": 45,
-      "peak_fn_n": 20.225,
-      "peak_fx_n": 0.545,
-      "peak_fy_n": -0.567
-    },
-    {
-      "label": "CLIP_02",
-      "global_frame_range": [
-        270,
-        329
-      ],
-      "time_range_sec": [
-        9.0,
-        11.0
-      ],
-      "source_frame_start": 19684,
-      "source_peak_frame": 19729,
-      "peak_local_frame": 45,
-      "peak_fn_n": 18.317,
-      "peak_fx_n": 0.59,
-      "peak_fy_n": -1.107
-    },
-    {
-      "label": "CLIP_03",
-      "global_frame_range": [
-        330,
-        389
-      ],
-      "time_range_sec": [
-        11.0,
-        13.0
+        5.0,
+        7.0
       ],
       "source_frame_start": 24674,
       "source_peak_frame": 24719,
@@ -125,14 +74,14 @@
       "peak_fy_n": -4.443
     },
     {
-      "label": "CLIP_04",
+      "label": "CLIP_02",
       "global_frame_range": [
-        390,
-        449
+        210,
+        269
       ],
       "time_range_sec": [
-        13.0,
-        15.0
+        7.0,
+        9.0
       ],
       "source_frame_start": 6690,
       "source_peak_frame": 6735,
@@ -142,31 +91,14 @@
       "peak_fy_n": -0.499
     },
     {
-      "label": "CLIP_05",
+      "label": "CLIP_03",
       "global_frame_range": [
-        450,
-        509
+        270,
+        329
       ],
       "time_range_sec": [
-        15.0,
-        17.0
-      ],
-      "source_frame_start": 19970,
-      "source_peak_frame": 20015,
-      "peak_local_frame": 45,
-      "peak_fn_n": 8.434,
-      "peak_fx_n": 0.055,
-      "peak_fy_n": -0.38
-    },
-    {
-      "label": "CLIP_06",
-      "global_frame_range": [
-        510,
-        569
-      ],
-      "time_range_sec": [
-        17.0,
-        19.0
+        9.0,
+        11.0
       ],
       "source_frame_start": 14535,
       "source_peak_frame": 14580,
@@ -176,40 +108,53 @@
       "peak_fy_n": -2.599
     },
     {
-      "label": "CLIP_07",
+      "label": "CLIP_04",
       "global_frame_range": [
-        570,
-        629
+        330,
+        389
       ],
       "time_range_sec": [
-        19.0,
-        21.0
+        11.0,
+        13.0
       ],
-      "source_frame_start": 26069,
-      "source_peak_frame": 26114,
+      "source_frame_start": 3691,
+      "source_peak_frame": 3736,
       "peak_local_frame": 45,
-      "peak_fn_n": 5.121,
-      "peak_fx_n": -0.375,
-      "peak_fy_n": -0.709
+      "peak_fn_n": 20.225,
+      "peak_fx_n": 0.545,
+      "peak_fy_n": -0.567
+    },
+    {
+      "label": "CLIP_05",
+      "global_frame_range": [
+        390,
+        449
+      ],
+      "time_range_sec": [
+        13.0,
+        15.0
+      ],
+      "source_frame_start": 19970,
+      "source_peak_frame": 20015,
+      "peak_local_frame": 45,
+      "peak_fn_n": 8.434,
+      "peak_fx_n": 0.055,
+      "peak_fy_n": -0.38
     }
   ],
   "ascending_normal_force_order": [
-    "CLIP_07",
     "CLIP_05",
-    "CLIP_02",
-    "CLIP_01",
     "CLIP_04",
-    "CLIP_06",
-    "CLIP_03"
+    "CLIP_02",
+    "CLIP_03",
+    "CLIP_01"
   ],
   "peak_normal_forces_n": {
-    "CLIP_01": 20.225,
-    "CLIP_02": 18.317,
-    "CLIP_03": 26.651,
-    "CLIP_04": 21.373,
-    "CLIP_05": 8.434,
-    "CLIP_06": 24.543,
-    "CLIP_07": 5.121
+    "CLIP_01": 26.651,
+    "CLIP_02": 21.373,
+    "CLIP_03": 24.543,
+    "CLIP_04": 20.225,
+    "CLIP_05": 8.434
   },
   "tolerances": {
     "mre_max": 0.15,

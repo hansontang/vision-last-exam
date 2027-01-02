@@ -85,14 +85,14 @@ def main():
     p_order = pred["ascending_normal_force_order"]
     p_forces = pred["peak_normal_forces_n"]
     if not isinstance(p_order, list) or len(p_order) != len(gt_order):
-        _write_out(reward_p, report_p, 0, {"error": "ascending_normal_force_order must be a 7-element list", "reward": 0})
+        _write_out(reward_p, report_p, 0, {"error": f"ascending_normal_force_order must be a {len(gt_order)}-element list", "reward": 0})
         return
     if not all(isinstance(x, str) for x in p_order):
         _write_out(reward_p, report_p, 0, {"error": "order elements must be strings", "reward": 0})
         return
     p_order_clean = [x.strip() for x in p_order]
     if set(p_order_clean) != set(gt_order):
-        _write_out(reward_p, report_p, 0, {"error": "order must be a valid permutation of CLIP_01..CLIP_07", "reward": 0})
+        _write_out(reward_p, report_p, 0, {"error": f"order must be a valid permutation of {sorted(gt_order)}", "reward": 0})
         return
 
     if not isinstance(p_forces, dict) or set(p_forces.keys()) != set(gt_forces.keys()):
