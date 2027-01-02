@@ -7,7 +7,7 @@ artifacts = [
 [task]
 name = "vle/ind-tactile-wrench-001"
 version = "0.1.0"
-description = "Calibrated optical tactile elastography peak compressive normal-force ranking and Newton inversion across 7 unseen GelSight Mini contact maneuvers (ATI 6-axis industrial force/torque sensor ground truth)"
+description = "Calibrated optical tactile elastography peak compressive normal-force ranking and Newton inversion across 5 unseen GelSight Mini contact maneuvers (ATI 6-axis industrial force/torque sensor ground truth)"
 keywords = ["vle", "superhuman-vision", "tactile-sensing", "gelsight", "force-estimation", "contact-mechanics", "robotics", "D04", "ind"]
 
 [metadata]
@@ -22,8 +22,8 @@ face_policy = "strict_zero_face"
 audio_removed = true
 video_resolution = "640x520"
 video_fps = 30
-video_duration_sec = 21
-reward_rule = "binary pass/fail {0, 1}: 1 iff all 7/7 test clips are ranked in exact ascending peak compressive normal force order AND MRE <= 15% AND all 7/7 clips satisfy (rel_err <= 28% OR abs_err <= 2.50 N)"
+video_duration_sec = 15
+reward_rule = "binary pass/fail {0, 1}: 1 iff all 5/5 test clips are ranked in exact ascending peak compressive normal force order AND MRE <= 15% AND all 5/5 clips satisfy (rel_err <= 20% OR abs_err <= 2.00 N)"
 
 [agent]
 timeout_sec = 7200
